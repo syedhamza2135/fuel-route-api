@@ -15,7 +15,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(50)
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
 if ON_VERCEL:
-    ALLOWED_HOSTS.append(".vercel.app")  # only names of this project ever get here
+    ALLOWED_HOSTS += ["fuel.syedhamza.xyz", ".vercel.app"]
 
 INSTALLED_APPS = [
     "django.contrib.humanize",
