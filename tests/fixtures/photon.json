@@ -1,0 +1,960 @@
+{
+ "Paris, France": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Cathedral-Basilica of Saint Louis King of France",
+     "housenumber": "615",
+     "street": "Pere Antoine Alley",
+     "district": "French Quarter",
+     "locality": "French Quarter",
+     "city": "New Orleans",
+     "county": "Orleans Parish",
+     "state": "Louisiana",
+     "postcode": "70116"
+    },
+    "geometry": {
+     "coordinates": [
+      -90.0637541,
+      29.957999
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "MX",
+     "name": "Circuito Paris",
+     "locality": "Privada de Anáhuac Sector Francés",
+     "city": "General Escobedo",
+     "county": "General Escobedo",
+     "state": "Nuevo León",
+     "postcode": "66418"
+    },
+    "geometry": {
+     "coordinates": [
+      -100.2764532,
+      25.7733349
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "MX",
+     "name": "Calle París",
+     "locality": "Privada de Anáhuac Sector Francés",
+     "city": "General Escobedo",
+     "county": "General Escobedo",
+     "state": "Nuevo León",
+     "postcode": "66418"
+    },
+    "geometry": {
+     "coordinates": [
+      -100.2756681,
+      25.7739632
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "MX",
+     "name": "Circuito Burdeos",
+     "locality": "Privada de Anáhuac Sector Francés",
+     "city": "General Escobedo",
+     "county": "General Escobedo",
+     "state": "Nuevo León",
+     "postcode": "66418"
+    },
+    "geometry": {
+     "coordinates": [
+      -100.2757176,
+      25.7743865
+     ]
+    }
+   }
+  ]
+ },
+ "Dalas": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Dallas",
+     "county": "Dallas",
+     "state": "Texas"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.7968559,
+      32.7762719
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Dallas",
+     "state": "Texas"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.7790069,
+      32.7620405
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Dallas",
+     "state": "Missouri"
+    },
+    "geometry": {
+     "coordinates": [
+      -93.0219376,
+      37.6832712
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Dallas",
+     "state": "Iowa"
+    },
+    "geometry": {
+     "coordinates": [
+      -94.0394437,
+      41.6744179
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Dallas",
+     "state": "Alabama"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.1046643,
+      32.3117968
+     ]
+    }
+   }
+  ]
+ },
+ "1600 Pennsylvania Ave NW, Washington, DC": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "White House",
+     "housenumber": "1600",
+     "street": "Pennsylvania Avenue Northwest",
+     "district": "Ward 2",
+     "city": "Washington",
+     "state": "District of Columbia",
+     "postcode": "20500"
+    },
+    "geometry": {
+     "coordinates": [
+      -77.0365525,
+      38.8976387
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "The Oval Office",
+     "housenumber": "1600",
+     "street": "Pennsylvania Avenue Northwest",
+     "district": "Ward 2",
+     "city": "Washington",
+     "state": "District of Columbia",
+     "postcode": "20006"
+    },
+    "geometry": {
+     "coordinates": [
+      -77.0374079,
+      38.8973756
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "White House Meridian",
+     "housenumber": "1600",
+     "street": "Pennsylvania Avenue Northwest",
+     "district": "Ward 2",
+     "city": "Washington",
+     "state": "District of Columbia",
+     "postcode": "20500"
+    },
+    "geometry": {
+     "coordinates": [
+      -77.0365505,
+      38.8974728
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "The West Wing",
+     "housenumber": "1600",
+     "street": "Pennsylvania Avenue Northwest",
+     "district": "Ward 2",
+     "city": "Washington",
+     "state": "District of Columbia",
+     "postcode": "20500"
+    },
+    "geometry": {
+     "coordinates": [
+      -77.0375588,
+      38.8975196
+     ]
+    }
+   }
+  ]
+ },
+ "1701 Wynkoop St, Denver": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Union Station",
+     "housenumber": "1701",
+     "street": "Wynkoop Street",
+     "locality": "Lower Downtown",
+     "city": "Denver",
+     "state": "Colorado",
+     "postcode": "80202"
+    },
+    "geometry": {
+     "coordinates": [
+      -105.0007481,
+      39.75363
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Union Station",
+     "housenumber": "1701",
+     "street": "Wynkoop Street",
+     "locality": "Lower Downtown",
+     "city": "Denver",
+     "state": "Colorado",
+     "postcode": "80202"
+    },
+    "geometry": {
+     "coordinates": [
+      -105.0000944,
+      39.7532277
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "housenumber": "1701",
+     "street": "Wynkoop Street",
+     "locality": "Lower Downtown",
+     "city": "Denver",
+     "state": "Colorado",
+     "postcode": "80202"
+    },
+    "geometry": {
+     "coordinates": [
+      -104.9998636,
+      39.753217
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "housenumber": "1701",
+     "street": "Wynkoop Street",
+     "locality": "Lower Downtown",
+     "city": "Denver",
+     "state": "Colorado",
+     "postcode": "80202"
+    },
+    "geometry": {
+     "coordinates": [
+      -105.0011176,
+      39.7536471
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "housenumber": "1701",
+     "street": "Wynkoop Street",
+     "locality": "Lower Downtown",
+     "city": "Denver",
+     "state": "Colorado",
+     "postcode": "80202"
+    },
+    "geometry": {
+     "coordinates": [
+      -104.9998712,
+      39.753463
+     ]
+    }
+   }
+  ]
+ },
+ "Disneyland": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Disneyland",
+     "housenumber": "1313",
+     "street": "South Harbor Boulevard",
+     "district": "Anaheim Resort District",
+     "city": "Anaheim",
+     "county": "Orange",
+     "state": "California",
+     "postcode": "92802"
+    },
+    "geometry": {
+     "coordinates": [
+      -117.9197351,
+      33.8136512
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Disneyland Drive",
+     "district": "Anaheim Resort District",
+     "city": "Anaheim",
+     "county": "Orange",
+     "state": "California",
+     "postcode": "92812"
+    },
+    "geometry": {
+     "coordinates": [
+      -117.9220002,
+      33.8171146
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Disneyland Drive",
+     "district": "West Anaheim",
+     "city": "Anaheim",
+     "county": "Orange",
+     "state": "California",
+     "postcode": "92812"
+    },
+    "geometry": {
+     "coordinates": [
+      -117.9238055,
+      33.822837
+     ]
+    }
+   }
+  ]
+ },
+ "Disney World, Orlando FL": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Four Seasons Resort Orlando at Walt Disney World Resort",
+     "housenumber": "10100",
+     "street": "Dream Tree Boulevard",
+     "city": "Bay Lake",
+     "county": "Orange County",
+     "state": "Florida",
+     "postcode": "32830"
+    },
+    "geometry": {
+     "coordinates": [
+      -81.5454915,
+      28.4020245
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Walt Disney World Swan Convention Center",
+     "housenumber": "1200",
+     "street": "Epcot Resorts Boulevard",
+     "district": "Bay Lake",
+     "city": "Orlando",
+     "county": "Orange County",
+     "state": "Florida",
+     "postcode": "32830"
+    },
+    "geometry": {
+     "coordinates": [
+      -81.5590968,
+      28.3647956
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Waldorf Astoria Orlando - An Official Walt Disney World®Hotel",
+     "housenumber": "14200",
+     "street": "Bonnet Creek Resort Lane",
+     "city": "Orlando",
+     "county": "Orange County",
+     "state": "Florida",
+     "postcode": "32821"
+    },
+    "geometry": {
+     "coordinates": [
+      -81.5335647,
+      28.3530804
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Signia by Hilton Orlando - An Official Walt Disney World® Hotel",
+     "housenumber": "14100",
+     "street": "Bonnet Creek Resort Lane",
+     "city": "unincorporated",
+     "county": "Orange County",
+     "state": "Florida",
+     "postcode": "32821"
+    },
+    "geometry": {
+     "coordinates": [
+      -81.5348416,
+      28.3557259
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Team Disney Orlando Parking",
+     "street": "World Center Drive",
+     "county": "Orange County",
+     "state": "Florida",
+     "postcode": "32830"
+    },
+    "geometry": {
+     "coordinates": [
+      -81.5222006,
+      28.3639458
+     ]
+    }
+   }
+  ]
+ },
+ "O'Hare Airport": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "O'Hare International Airport",
+     "housenumber": "10000",
+     "street": "West O'Hare Avenue",
+     "district": "O'Hare",
+     "locality": "O'Hare South Cargo",
+     "city": "Jefferson Township",
+     "county": "Cook County",
+     "state": "Illinois",
+     "postcode": "60666"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.909816,
+      41.9799743
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "O'Hare Airport Transit System",
+     "street": "O'Hare International Terminal",
+     "district": "O'Hare",
+     "city": "Jefferson Township",
+     "county": "Cook County",
+     "state": "Illinois",
+     "postcode": "60666"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.887177,
+      41.974184
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "O'Hare Airport Transit System",
+     "street": "O'Hare Commercial Arrivals",
+     "district": "O'Hare",
+     "city": "Jefferson Township",
+     "county": "Cook County",
+     "state": "Illinois",
+     "postcode": "60666"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.9006169,
+      41.9778129
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "O'Hare Airport Transit System",
+     "street": "International Service Road",
+     "district": "O'Hare",
+     "city": "Jefferson Township",
+     "county": "Cook County",
+     "state": "Illinois",
+     "postcode": "60666"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.8933672,
+      41.9787357
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "O'Hare Airport Transit System",
+     "street": "O'Hare Departures",
+     "district": "O'Hare",
+     "city": "Jefferson Township",
+     "county": "Cook County",
+     "state": "Illinois",
+     "postcode": "60666"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.9006692,
+      41.9776912
+     ]
+    }
+   }
+  ]
+ },
+ "Walmart Distribution Center": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Walmart Distribution Center",
+     "city": "Zion Crossroads",
+     "county": "Louisa",
+     "state": "Virginia"
+    },
+    "geometry": {
+     "coordinates": [
+      -78.2023688,
+      37.9824722
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Walmart Distribution Center",
+     "district": "Mobile County Commission District 3",
+     "county": "Mobile",
+     "state": "Alabama"
+    },
+    "geometry": {
+     "coordinates": [
+      -88.2515135,
+      30.521467
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Walmart Distribution Center",
+     "city": "Hopkinsville",
+     "county": "Christian",
+     "state": "Kentucky"
+    },
+    "geometry": {
+     "coordinates": [
+      -87.4777191,
+      36.7345325
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Walmart Distribution Center",
+     "county": "Franklin",
+     "state": "Kansas"
+    },
+    "geometry": {
+     "coordinates": [
+      -95.2141727,
+      38.6174321
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Walmart Distribution Center",
+     "city": "LaGrange",
+     "county": "Troup",
+     "state": "Georgia"
+    },
+    "geometry": {
+     "coordinates": [
+      -84.9588286,
+      33.0339956
+     ]
+    }
+   }
+  ]
+ },
+ "Empire State Building": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Empire State Building",
+     "housenumber": "350",
+     "street": "5th Avenue",
+     "district": "Manhattan",
+     "locality": "Koreatown",
+     "city": "New York",
+     "state": "New York",
+     "postcode": "10118"
+    },
+    "geometry": {
+     "coordinates": [
+      -73.9856589,
+      40.7484421
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Empire State Building",
+     "housenumber": "300",
+     "street": "South 19th Street",
+     "city": "Omaha",
+     "county": "Douglas",
+     "state": "Nebraska",
+     "postcode": "68102"
+    },
+    "geometry": {
+     "coordinates": [
+      -95.9413618,
+      41.257319
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Empire State Building",
+     "street": "West Riverside Avenue",
+     "locality": "Riverside",
+     "city": "Spokane",
+     "county": "Spokane",
+     "state": "Washington",
+     "postcode": "99201"
+    },
+    "geometry": {
+     "coordinates": [
+      -117.425395,
+      47.6576571
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Robert Abrams Building for Law and Justice",
+     "street": "Empire State Plaza Concourse",
+     "locality": "Downtown",
+     "city": "Albany",
+     "county": "Albany",
+     "state": "New York",
+     "postcode": "12220"
+    },
+    "geometry": {
+     "coordinates": [
+      -73.7573787,
+      42.6514725
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Robert Abrams Building for Law and Justice",
+     "street": "Empire State Plaza Concourse",
+     "locality": "Downtown",
+     "city": "Albany",
+     "county": "Albany",
+     "state": "New York",
+     "postcode": "12220"
+    },
+    "geometry": {
+     "coordinates": [
+      -73.7573787,
+      42.6514725
+     ]
+    }
+   }
+  ]
+ },
+ "Mall of America, MN": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Mall of America",
+     "housenumber": "60",
+     "street": "East Broadway",
+     "city": "Bloomington",
+     "county": "Hennepin",
+     "state": "Minnesota",
+     "postcode": "55425"
+    },
+    "geometry": {
+     "coordinates": [
+      -93.2421195,
+      44.8550204
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Mall of America",
+     "street": "East Broadway",
+     "city": "Bloomington",
+     "county": "Hennepin",
+     "state": "Minnesota",
+     "postcode": "55425"
+    },
+    "geometry": {
+     "coordinates": [
+      -93.2387784,
+      44.8542365
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Mall of America",
+     "street": "East Broadway",
+     "city": "Bloomington",
+     "county": "Hennepin",
+     "state": "Minnesota",
+     "postcode": "55425"
+    },
+    "geometry": {
+     "coordinates": [
+      -93.2387267,
+      44.8544208
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Mall of America",
+     "street": "East Broadway",
+     "city": "Bloomington",
+     "county": "Hennepin",
+     "state": "Minnesota",
+     "postcode": "55425"
+    },
+    "geometry": {
+     "coordinates": [
+      -93.2388203,
+      44.8544238
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "Radisson Blu Mall of America",
+     "housenumber": "2100",
+     "street": "Killebrew Drive",
+     "city": "Bloomington",
+     "county": "Hennepin",
+     "state": "Minnesota",
+     "postcode": "55425"
+    },
+    "geometry": {
+     "coordinates": [
+      -93.2417675,
+      44.8529185
+     ]
+    }
+   }
+  ]
+ },
+ "12 Nowhere Lane, Dallas, TX": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "RM 12:20",
+     "housenumber": "9850",
+     "street": "Walnut Hill Lane",
+     "locality": "Lake Highlands",
+     "city": "Dallas",
+     "county": "Dallas",
+     "state": "Texas",
+     "postcode": "75238"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.7171563,
+      32.8773712
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "housenumber": "12",
+     "street": "Gettysburg Lane",
+     "locality": "Cottonwood Creek",
+     "city": "Richardson",
+     "county": "Dallas",
+     "state": "Texas",
+     "postcode": "75080"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.742796,
+      32.9790284
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "housenumber": "12",
+     "street": "Lundy's Lane",
+     "locality": "Cottonwood Creek",
+     "city": "Richardson",
+     "county": "Dallas",
+     "state": "Texas",
+     "postcode": "75080"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.7426209,
+      32.9819361
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "housenumber": "12",
+     "street": "Vicksburg Lane",
+     "locality": "Cottonwood Creek",
+     "city": "Richardson",
+     "county": "Dallas",
+     "state": "Texas",
+     "postcode": "75080"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.7439181,
+      32.9798783
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "12",
+     "housenumber": "16500",
+     "street": "Lauder Lane",
+     "district": "Renner",
+     "city": "Dallas",
+     "county": "Dallas",
+     "state": "Texas",
+     "postcode": "75248"
+    },
+    "geometry": {
+     "coordinates": [
+      -96.7713624,
+      32.9819271
+     ]
+    }
+   }
+  ]
+ },
+ "4001 W 7th St, Fort Worth, TX 76107": {
+  "features": [
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "West 7th Street",
+     "locality": "Sundance Square",
+     "city": "Fort Worth",
+     "county": "Tarrant County",
+     "state": "Texas",
+     "postcode": "76107"
+    },
+    "geometry": {
+     "coordinates": [
+      -97.3380556,
+      32.7509916
+     ]
+    }
+   },
+   {
+    "properties": {
+     "countrycode": "US",
+     "name": "West 7th Street",
+     "city": "Fort Worth",
+     "county": "Tarrant County",
+     "state": "Texas",
+     "postcode": "76107"
+    },
+    "geometry": {
+     "coordinates": [
+      -97.361874,
+      32.7512299
+     ]
+    }
+   }
+  ]
+ },
+ "asdfghjkl": {
+  "features": []
+ }
+}
