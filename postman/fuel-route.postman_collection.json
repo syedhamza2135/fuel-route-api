@@ -1,0 +1,253 @@
+{
+  "info": {
+    "name": "Fuel route API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Dallas to Houston (one stop)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=Dallas, TX&finish=Houston, TX",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Dallas, TX"
+            },
+            {
+              "key": "finish",
+              "value": "Houston, TX"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "2. New York to Los Angeles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=New York, NY&finish=Los Angeles, CA",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "New York, NY"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles, CA"
+            }
+          ]
+        },
+        "description": "Send it twice. The second time makes no outside call."
+      }
+    },
+    {
+      "name": "3. New York to Los Angeles, cheapest at any number of stops",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=New York, NY&finish=Los Angeles, CA&stop_cost=0",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "New York, NY"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles, CA"
+            },
+            {
+              "key": "stop_cost",
+              "value": "0"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "4. Chicago to Denver, starting with a full tank",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=Chicago, IL&finish=Denver, CO&start_full=true",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            },
+            {
+              "key": "start_full",
+              "value": "true"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "5. San Francisco to Los Angeles (gap in the price list)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=San Francisco&finish=Los Angeles",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "San Francisco"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles"
+            }
+          ]
+        },
+        "description": "The list has no stations on this route, so the stop is an estimate with listed=false."
+      }
+    },
+    {
+      "name": "6. POST with JSON",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/trip/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Miami, FL\"\n}"
+        }
+      }
+    },
+    {
+      "name": "7. Street address and coordinates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=1600 Pennsylvania Ave NW, Washington, DC&finish=41.8781,-87.6298",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "1600 Pennsylvania Ave NW, Washington, DC"
+            },
+            {
+              "key": "finish",
+              "value": "41.8781,-87.6298"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "8. Town without a state",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/trip/?start=Springfield&finish=Dallas, TX",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "trip",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Springfield"
+            },
+            {
+              "key": "finish",
+              "value": "Dallas, TX"
+            }
+          ]
+        },
+        "description": ""
+      }
+    }
+  ]
+}
