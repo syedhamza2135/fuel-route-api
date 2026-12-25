@@ -31,6 +31,8 @@ Where things are, so that nobody has to search. It changes in the same commit as
 | `config/` | `settings.py` (the truck's numbers and the outside services are at the bottom), `middleware.py` (lets other sites call the API). |
 | `data/`, `scripts/` | The data, and the scripts that made it. `data/README.md` has the sources. |
 | `tests/` | One file for each part. `conftest.py` loads the real data and stands in for the internet. Recorded answers are in `fixtures/`. |
+| `vercel.json`, `pyproject.toml` | Vercel puts every push to `main` online. Its build fills the database, and after that the file is only read. It runs in Frankfurt because the routing servers are in Germany. |
+| `Dockerfile`, `.github/` | The same app in a container, and the checks that run on every push. |
 
 ## If you want to
 
