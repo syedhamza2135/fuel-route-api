@@ -13,14 +13,9 @@ BUILDING = bool(os.environ.get("CI"))  # Vercel sets this while it builds, not w
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 # Nothing here is signed or logged in, so a key that changes with every restart does no harm.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(50)
-ALLOWED_HOSTS = [
-    *os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(","),
-    *(
-        os.environ[name]
-        for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL")
-        if os.environ.get(name)
-    ),
-]
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
+if ON_VERCEL:
+    ALLOWED_HOSTS.append(".vercel.app")  # only names of this project ever get here
 
 INSTALLED_APPS = [
     "django.contrib.humanize",
@@ -73,7 +68,11 @@ STATIC_URL = "/static/"
 WHITENOISE_USE_FINDERS = True  # so that nobody has to run collectstatic first
 if ON_VERCEL:
     STATIC_ROOT = BASE_DIR / "staticfiles"
-    STORAGES = {"staticfiles": {"BACKEND": "config.static.HashedFiles"}}
+    # Names with a hash in them, so that browsers can keep the files for good. Vercel looks for
+    # this exact class, and only then puts the list of names next to the code. Not a subclass.
+    STORAGES = {
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"}
+    }
 
 REST_FRAMEWORK = {
     # The API is public and has no users.

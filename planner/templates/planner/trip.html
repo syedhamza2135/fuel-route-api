@@ -2,7 +2,7 @@
 {% load static humanize fuel %}
 {% block title %}{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}, ${{ trip.fuel.cost|floatformat:2|intcomma }} of fuel{% else %}Fuel route{% endif %}{% endblock %}
 {% block share_title %}{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}: ${{ trip.fuel.cost|floatformat:2|intcomma }} of fuel{% else %}Fuel route{% endif %}{% endblock %}
-{% block head %}<link rel="modulepreload" href="{% static 'planner/road.js' %}">
+{% block head %}<link rel="modulepreload" href="{% get_static_prefix %}planner/road.js">
   <script src="{% static 'planner/page.js' %}" type="module"></script>
   <script src="{% static 'planner/map.js' %}" type="module"></script>
   <script src="{% static 'planner/drive.js' %}" type="module"></script>{% endblock %}
