@@ -1,0 +1,17 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Fuel route{% endblock %}</title>
+  <meta name="description" content="{% block description %}The cheapest places to buy fuel on a drive between two places in the USA.{% endblock %}">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preload" href="{% static 'planner/fonts/overpass.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'planner/page.css' %}">
+  <link rel="icon" href="{% static 'planner/icon.svg' %}" type="image/svg+xml">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>

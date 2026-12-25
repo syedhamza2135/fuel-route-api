@@ -1,0 +1,8 @@
+<header class="top">
+  <a class="name" href="{% url 'trip-page' %}">Fuel route</a>
+  <nav aria-label="Main">
+    <a href="{% url 'docs' %}">API</a>
+    <a href="https://github.com/syedhamza2135/fuel-route-api">Code</a>
+    <a href="{% url 'driver' %}"{% if request.resolver_match.url_name == "driver" %} aria-current="page"{% endif %}>Who made this</a>
+  </nav>
+</header>

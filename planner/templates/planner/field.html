@@ -1,0 +1,5 @@
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" value="{{ value }}" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="Town, ZIP or address" data-places="{% url 'places' %}">
+  <ul class="places" id="{{ name }}-places" role="listbox" aria-label="Towns" hidden></ul>
+</div>

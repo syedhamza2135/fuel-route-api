@@ -21,7 +21,7 @@ from pathlib import Path
 import geonamescache
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from planner.places import STATES, normalise  # noqa: E402
+from planner.names import STATES, normalise
 
 OUT = Path(__file__).resolve().parent.parent / "data" / "us_places.csv"
 
@@ -57,7 +57,7 @@ def main(us_cities_csv):
     people["NEW YORK", "NY"] = people["NEW YORK CITY", "NY"]  # GeoNames only has the long name
 
     places = {}
-    with open(us_cities_csv, encoding="utf-8") as f:
+    with Path(us_cities_csv).open(encoding="utf-8") as f:
         for row in csv.DictReader(f):
             if row["STATE_CODE"] in STATES:  # leaves out Puerto Rico, which has no road here
                 place = (row["CITY"], float(row["LATITUDE"]), float(row["LONGITUDE"]))
