@@ -8,6 +8,8 @@ It joins two free lists, because each one is wrong in places:
 - GeoNames, through the geonamescache package (CC BY 4.0), has good city centres,
   but its "Midway, FL" is a different Midway from the one with the truck stop.
 
+They often spell a town differently, like "Mc Allen" and "McAllen". normalise() makes those one.
+
     pip install geonamescache
     git clone https://github.com/kelvins/US-Cities-Database
     python scripts/build_us_places.py US-Cities-Database/csv/us_cities.csv
@@ -54,7 +56,9 @@ def main(us_cities_csv):
             key = (normalise(c["name"]), c["admin1code"])
             geonames.setdefault(key, (c["name"], c["latitude"], c["longitude"], c["population"]))
     people = {key: town[3] for key, town in geonames.items()}
-    people["NEW YORK", "NY"] = people["NEW YORK CITY", "NY"]  # GeoNames only has the long name
+    # GeoNames only has the long name. The short one is in the other list.
+    people["NEWYORK", "NY"] = people["NEWYORKCITY", "NY"]
+    del geonames["NEWYORKCITY", "NY"]
 
     places = {}
     with Path(us_cities_csv).open(encoding="utf-8") as f:
@@ -75,7 +79,7 @@ def main(us_cities_csv):
         places[normalise(name), state] = (name, lat, lng)
 
     with OUT.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["city", "state", "lat", "lng", "population"])
         for key in sorted(places, key=lambda key: (key[1], key[0])):
             name, lat, lng = places[key]
