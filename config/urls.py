@@ -9,5 +9,9 @@ urlpatterns = [
     path("driver", views.driver_page, name="driver"),
     path("api/docs", docs, name="docs"),
     path("api/v1/", include("planner.api.urls")),
-    path("healthz", health),
+    path("healthz", health, name="health"),
 ]
+
+handler400 = "planner.api.problems.bad_request"
+handler404 = "planner.api.problems.not_found"
+handler500 = "planner.api.problems.server_error"
