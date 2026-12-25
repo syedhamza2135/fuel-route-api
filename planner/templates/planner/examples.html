@@ -1,0 +1,1 @@
+<p class="examples">Try {% for example in examples %}<a href="{{ example.url }}">{{ example.name }}</a>{% if forloop.revcounter == 2 %} or {% elif not forloop.last %}, {% endif %}{% endfor %}.</p>

@@ -1,121 +1,132 @@
 {% extends "planner/base.html" %}
 {% load static humanize fuel %}
-{% block title %}{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}, ${{ trip.cost|floatformat:2|intcomma }} of fuel{% else %}Fuel route{% endif %}{% endblock %}
-{% block head %}<script src="{% static 'planner/page.js' %}" type="module"></script>
+{% block title %}{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}, ${{ trip.fuel.cost|floatformat:2|intcomma }} of fuel{% else %}Fuel route{% endif %}{% endblock %}
+{% block share_title %}{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}: ${{ trip.fuel.cost|floatformat:2|intcomma }} of fuel{% else %}Fuel route{% endif %}{% endblock %}
+{% block head %}<link rel="modulepreload" href="{% static 'planner/road.js' %}">
+  <script src="{% static 'planner/page.js' %}" type="module"></script>
   <script src="{% static 'planner/map.js' %}" type="module"></script>
   <script src="{% static 'planner/drive.js' %}" type="module"></script>{% endblock %}
 
 {% block body %}
+<p class="sr" role="status" id="announce"></p>
 <main class="trip" id="trip">
+  {% if trip %}<a class="skip" href="#stops">Skip to the fuel stops</a>{% endif %}
   {% include "planner/top.html" %}
 
   <section class="ask" aria-label="Plan a trip">
-    <p class="lead">The cheapest places to buy fuel on any drive in the USA.</p>
+    <p class="lead">The cheapest way to fuel a long drive</p>
     <form class="guide-sign" action="{% url 'trip-page' %}" method="get">
       <p class="tab">500 miles to a tank</p>
       <div class="ends">
-        {% include "planner/field.html" with name="start" label="From" value=asked.start only %}
-        {% include "planner/field.html" with name="finish" label="To" value=asked.finish only %}
+        {% include "planner/field.html" with name="start" label="From" value=asked.start wrong=wrong only %}
+        {% include "planner/field.html" with name="finish" label="To" value=asked.finish wrong=wrong only %}
         <button class="swap" type="button" data-swap hidden aria-label="Swap start and finish">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>
         </button>
       </div>
       {% if problem %}
-      <div class="problem" role="alert">
+      <div class="problem" id="problem" tabindex="-1">
         <p>{{ problem.detail }}</p>
-        {% if problem.extra.suggestions %}
-        <p class="did-you-mean">{% for name in problem.extra.suggestions %}<button name="{{ problem.extra.field }}" value="{{ name }}">{{ name }}</button>{% endfor %}</p>
-        {% endif %}
+        {% if suggestions %}<p class="did-you-mean">{% for suggestion in suggestions %}<a href="{{ suggestion.url }}">{{ suggestion.name }}</a>{% endfor %}</p>{% endif %}
       </div>
       {% endif %}
-      <details class="more"{% if asked.start_gallons or asked.finish_gallons or asked.stop_cost %} open{% endif %}>
+      <details class="more"{% if asked.start_gallons or asked.finish_gallons or asked.reserve_miles or asked.stop_cost %} open{% endif %}>
         <summary>Fuel in the tank and other choices</summary>
-        <label>Gallons at the start <input name="start_gallons" type="number" min="3" max="50" step="any" placeholder="25" value="{{ asked.start_gallons }}"></label>
-        <label>Gallons left at the end <input name="finish_gallons" type="number" min="3" max="50" step="any" placeholder="same" value="{{ asked.finish_gallons }}"></label>
-        <label>Dollars an extra stop has to save <input name="stop_cost" type="number" min="0" max="1000" step="any" placeholder="10" value="{{ asked.stop_cost }}"></label>
+        <label>Gallons at the start <input name="start_gallons" type="number" min="3" max="50" step="any" placeholder="25" value="{{ asked.start_gallons }}"{% if wrong == "start_gallons" %} aria-invalid="true" aria-describedby="problem"{% endif %}></label>
+        <label>Gallons left at the end <input name="finish_gallons" type="number" min="3" max="50" step="any" placeholder="same" value="{{ asked.finish_gallons }}"{% if wrong == "finish_gallons" %} aria-invalid="true" aria-describedby="problem"{% endif %}></label>
+        <label>Miles of fuel to keep in reserve <input name="reserve_miles" type="number" min="0" max="100" step="any" placeholder="25" value="{{ asked.reserve_miles }}"{% if wrong == "reserve_miles" %} aria-invalid="true" aria-describedby="problem"{% endif %}></label>
+        <label>Dollars an extra stop has to save <input name="stop_cost" type="number" min="0" max="1000" step="any" placeholder="10" value="{{ asked.stop_cost }}"{% if wrong == "stop_cost" %} aria-invalid="true" aria-describedby="problem"{% endif %}></label>
       </details>
       <button class="exit-only" type="submit">Plan the trip</button>
     </form>
-    <p class="examples">Try {% for example in examples %}<a href="{{ example.url }}">{{ example.name }}</a>{% if forloop.revcounter == 2 %} or {% elif not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% if not trip %}{% include "planner/examples.html" %}{% endif %}
   </section>
 
   {% if trip %}
-  <section class="total" aria-live="polite">
-    <h1>{{ trip.start.name }} to {{ trip.finish.name }}</h1>
-    <p class="dollars">${{ trip.cost|floatformat:2|intcomma }}</p>
-    <p>{{ trip.gallons|floatformat:1 }} gallons for {{ trip.road.length|floatformat:0|intcomma }} miles, with {{ trip.stops|length }} fuel stop{{ trip.stops|length|pluralize }}.
-      {% if trip.saved and trip.saved >= 1 %}That is <strong>${{ trip.saved|floatformat:0|intcomma }} less</strong> than paying the average price along this road.{% endif %}</p>
+  <section class="total" aria-label="What it costs">
+    <h1 tabindex="-1">{{ trip.start.name }} to {{ trip.finish.name }}</h1>
+    <p class="dollars">{% if trip.fuel.estimated_cost %}<small>About</small> {% endif %}${% if trip.fuel.stops %}{{ trip.fuel.cost|floatformat:2|intcomma }}{% else %}0{% endif %}</p>
+    {% if trip.fuel.saved and trip.fuel.saved >= 1 %}<p><strong>${{ trip.fuel.saved|floatformat:0|intcomma }} less</strong> than filling up whenever the tank runs low.</p>{% endif %}
+    <p class="adds-up">{% if not trip.fuel.stops %}No stop needed. The fuel in the tank covers all {{ trip.road.length|floatformat:0|intcomma }} miles.{% else %}{{ trip.road.length|floatformat:0|intcomma }} miles at 10 mpg. You buy {{ trip.fuel.gallons|gallons }} in {{ trip.fuel.stops|length }} stop{{ trip.fuel.stops|length|pluralize }}.{% endif %}</p>
     {% for note in trip.notes %}<p class="note">{{ note }}</p>{% endfor %}
   </section>
-  {% endif %}
 
-  <section class="stage" aria-label="Map{% if trip %} and prices{% endif %}">
-    <div class="map" id="map">{% include "planner/map.svg" %}</div>
-    <div class="cab" hidden>
-      <div class="dash" data-dash hidden>
-        <p class="place" data-place></p>
-        <p class="so-far"><span>Mile <span data-mile></span></span> <b data-spent></b></p>
-        <p class="gauge"><span>E</span> <i></i> <span>F</span> <span class="left"><span data-gallons></span> gal</span></p>
-      </div>
-      <button type="button" data-drive>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M3.5 1.8v12.4L14 8z"/><path class="pause" d="M3 2h3.5v12H3zM9.5 2H13v12H9.500z"/></svg>
-        <span>Drive it</span>
-      </button>
-      <p class="sr" role="status" data-news></p>
+  <section class="stops" id="stops" tabindex="-1" aria-labelledby="where">
+    <h2 id="where">{% if trip.fuel.stops %}Where to stop, and why{% else %}Fuel in the tank{% endif %}</h2>
+    <div class="strip">
+      <p class="end"><b>{{ trip.start.name }}</b> <span>Starts with {{ trip.request.start_gallons|gallons }}</span></p>
+      <ol>
+        {% for stop in trip.fuel.stops %}{% with station=stop.pump.station %}
+        <li>
+          <details name="stops" data-stop="{{ stop.number }}">
+            <summary>
+              <span class="service-sign{% if not stop.pump.listed %} guess{% endif %}" data-stop="{{ stop.number }}" aria-hidden="true">{{ stop.number }}</span>
+              <span class="where"><b><span class="sr">Stop {{ stop.number }}:</span> {{ station.city }}, {{ station.state }}</b> <span>Mile {{ stop.pump.mile|floatformat:0|intcomma }}{% if station.address|exit_number %} <i class="exit">Exit {{ station.address|exit_number }}</i>{% endif %}</span></span>
+              <span class="pays"><b>{% if not stop.pump.listed %}<small>about</small> {% endif %}{{ stop.pump.price|pump_price }}</b> <span>{{ stop.gallons|floatformat:1 }} gal, ${{ stop.cost|floatformat:2 }}</span></span>
+            </summary>
+            <div class="reason">
+              <p>{{ stop.why }}</p>
+              <p>{{ station.name }}{% if stop.pump.listed %}, {{ station.address|without_exit }}{% if station.street %}, {{ station.street }}{% endif %}{% endif %}. Pulls in with {{ stop.tank_before|gallons }} and leaves with {{ stop.tank_after|gallons }}.</p>
+              {% if stop.backup %}<p>Next best: {% if stop.backup.pump %}{{ stop.backup.pump.station.name }} in {{ stop.backup.pump.station.city }}, mile {{ stop.backup.pump.mile|floatformat:0|intcomma }}{% else %}buy more at the other stops{% endif %}. The trip would cost {% if stop.backup.costs_more < 0.005 %}the same{% else %}${{ stop.backup.costs_more|floatformat:2|intcomma }} more{% endif %}.</p>{% elif stop.pump.listed %}<p>There is no way to make this trip without it.</p>{% endif %}
+            </div>
+          </details>
+        </li>
+        {% endwith %}{% endfor %}
+      </ol>
+      <p class="end"><b>{{ trip.finish.name }}</b> <span>Arrives with {{ trip.fuel.arrives_with|gallons }}</span></p>
     </div>
-    {% if chart %}{% include "planner/chart.html" %}{% endif %}
-  </section>
-
-  {% if trip %}
-  <section class="stops">
-    <h2>Where to stop</h2>
-    {% if not trip.stops %}<p>Nowhere. The fuel in the tank covers the whole trip.</p>{% endif %}
-    <ol>
-      {% for stop in trip.stops %}{% with station=stop.pump.station %}
-      <li>
-        <details name="stops" data-stop="{{ stop.number }}">
-          <summary>
-            <span class="service-sign" aria-hidden="true">{{ stop.number }}</span>
-            <span class="where"><b>{{ station.city }}, {{ station.state }}</b> <span>Mile {{ stop.pump.mile|floatformat:0|intcomma }}{% if station.address|exit_number %} <i class="exit">Exit {{ station.address|exit_number }}</i>{% endif %}</span></span>
-            <span class="pays"><b>{{ stop.pump.price|pump_price }}</b> <span>{{ stop.gallons|floatformat:1 }} gal, ${{ stop.cost|floatformat:2 }}</span></span>
-          </summary>
-          <div class="reason">
-            <p>{{ stop.why }}</p>
-            <p class="station">{{ station.name }}{% if stop.pump.listed %}, {{ station.address|without_exit }}{% endif %}. Pulls in with {{ stop.tank_before|floatformat:1 }} gallons and leaves with {{ stop.tank_after|floatformat:1 }}.</p>
-          </div>
-        </details>
-      </li>
-      {% endwith %}{% endfor %}
-    </ol>
-    {% if trip.stops %}
+    {% if trip.fuel.stops %}
     <p class="tools">
-      <button type="button" data-copy hidden>Copy for the driver</button>
-      <a href="{{ directions }}">Open in Google Maps</a>{% if trip.stops|length > 9 %} (it takes the first 9 stops){% endif %}
-      <a href="{{ json_url }}">The same trip as JSON</a>
+      <button type="button" data-copy hidden>Copy the stop list</button>
+      <button type="button" data-share hidden>Share</button>
+      <a href="{{ directions }}">Open in Google Maps</a>{% if trip.fuel.stops|length > 9 %} (it takes the first 9 stops){% endif %}
     </p>
-    <pre class="for-the-driver" data-copy-text hidden>{{ trip.start.name }} to {{ trip.finish.name }}, {{ trip.road.length|floatformat:0|intcomma }} miles
-{% for stop in trip.stops %}
-{{ stop.number }}. Mile {{ stop.pump.mile|floatformat:0|intcomma }}: {{ stop.pump.station.name }}
-   {{ stop.pump.station.address }}, {{ stop.pump.station.city }}, {{ stop.pump.station.state }}
-   {{ stop.gallons|floatformat:1 }} gallons at ${{ stop.pump.price|floatformat:3 }} = ${{ stop.cost|floatformat:2 }}
-{% endfor %}
-Total: {{ trip.gallons|floatformat:1 }} gallons, ${{ trip.cost|floatformat:2|intcomma }}</pre>
+    <pre class="sheet-to-copy" data-copy-text tabindex="0" aria-label="The stop list as text" hidden>{% include "planner/stop_list.txt" %}</pre>
     {% endif %}
     {% if options|length > 1 %}
     <div class="options">
       <h2 id="how-many">How many stops?</h2>
-      <p>Stopping more often finds cheaper fuel, but every stop takes time.{% if trip.ask.max_stops is None %} This plan adds a stop only if it saves ${{ trip.ask.stop_cost|floatformat }}.{% endif %}</p>
+      <p>{% if recommended.option.chosen %}Stopping more often finds cheaper fuel, but every stop takes time. An extra one has to save ${{ trip.request.stop_cost|floatformat }}.{% else %}You picked {{ trip.fuel.stops|length }}. The plan would have {{ recommended.option.stops }}, because an extra stop has to save ${{ trip.request.stop_cost|floatformat }}.{% endif %}</p>
       <ul aria-labelledby="how-many">
-        {% for option in options %}<li><a href="{{ option.url }}"{% if option.chosen %} aria-current="true"{% endif %}><b>{{ option.stops }}<span class="sr"> stops,</span></b> {% if option.chosen %}${{ option.cost|floatformat:2|intcomma }}{% elif option.saves > 0 %}−${{ option.saves|floatformat:2|intcomma }}{% else %}+${{ option.costs_more|floatformat:2|intcomma }}{% endif %}</a></li>{% endfor %}
+        {% for option in options %}<li><a href="{{ option.url }}"{% if option.option.chosen %} aria-current="true"{% endif %}><b>{{ option.option.stops }}<span class="sr"> stop{{ option.option.stops|pluralize }},</span></b> {% if option.option.chosen %}${{ option.option.cost|floatformat:2|intcomma }}{% elif option.saves > 0 %}−${{ option.saves|floatformat:2|intcomma }}{% else %}+${{ option.costs_more|floatformat:2|intcomma }}{% endif %}</a></li>{% endfor %}
       </ul>
     </div>
     {% endif %}
+    <p class="took">Planned in {{ trip.took_ms }} ms with {% if trip.calls %}{{ trip.calls|length }} outside call{{ trip.calls|length|pluralize }}{% else %}no outside calls{% endif %}. <a href="{{ json_url }}">See this trip as JSON</a></p>
+    {% include "planner/examples.html" %}
   </section>
   {% endif %}
+
+  <section class="stage" aria-label="Map{% if trip %} and prices{% endif %}">
+    <div class="view">
+      <div class="map" id="map">
+        <div class="frame" style="--ratio:{{ map.ratio }}">
+          {% include "planner/map.svg" %}
+          {% for end in map.ends %}<i class="end-of-road {{ end.side }}" style="left:{{ end.left }}%;top:{{ end.top }}%"><span>{{ end.name }}</span></i>{% endfor %}
+          {% for sign in map.stops %}<i class="service-sign{% if not sign.stop.pump.listed %} guess{% endif %}" style="left:{{ sign.left }}%;top:{{ sign.top }}%;--along:{{ sign.along }}{% if sign.away %};--x:{{ sign.away.x }};--y:{{ sign.away.y }};--far:{{ sign.away.far }}{% endif %}" data-stop="{{ sign.stop.number }}" aria-hidden="true">{{ sign.stop.number }}</i>{% endfor %}
+        </div>
+      </div>
+      <div class="cab" hidden>
+        <div class="dash" data-dash hidden>
+          <p class="place" data-place></p>
+          <p class="so-far"><span>Mile <span data-mile></span></span> <b data-spent></b></p>
+          <p class="gauge"><span>E</span> <i></i> <span>F</span> <span class="left"><span data-gallons></span> gal</span></p>
+        </div>
+        <button type="button" data-drive>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M3.5 1.8v12.4L14 8z"/><path class="pause" d="M3 2h3.5v12H3zM9.5 2H13v12H9.500z"/></svg>
+          <span>Drive it</span>
+        </button>
+        <p class="sr" role="status" data-news></p>
+      </div>
+      <button class="whole-trip" type="button" data-whole hidden>Whole trip</button>
+    </div>
+    {% if trip %}{% include "planner/chart.html" %}{% endif %}
+  </section>
   {{ for_scripts|json_script:"trip-data" }}
 
   <footer class="foot">
-    <p>Prices are the list that came with the exercise, so they are not today's. Routes are from <a href="https://project-osrm.org">OSRM</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Found a mistake on the map? <a href="https://www.openstreetmap.org/fixthemap">Fix it</a>.</p>
+    <p>Made by <a href="{% url 'driver' %}">Syed Hamza</a>. I’m open to remote roles and contracts with teams in the US and Europe. <a href="{{ driver.links.site }}">My site has my email</a>.</p>
+    <p>Prices are the list that came with the exercise, so they are not today’s. Roads are from <a href="https://project-osrm.org">OSRM</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Found a mistake on the map? <a href="https://www.openstreetmap.org/fixthemap">Fix it</a>.</p>
   </footer>
 </main>
 {% endblock %}

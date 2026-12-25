@@ -3,7 +3,10 @@ import re
 from django import template
 from django.utils.html import format_html
 
+from ..reasons import gallons
+
 register = template.Library()
+register.filter(gallons)
 
 EXIT = r"\bEX(?:ITS?)?\s+([0-9]+(?:\s?-?[A-Z]\b)?)"
 

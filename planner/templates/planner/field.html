@@ -1,5 +1,6 @@
 <div class="field">
   <label for="{{ name }}">{{ label }}</label>
-  <input id="{{ name }}" name="{{ name }}" value="{{ value }}" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="Town, ZIP or address" data-places="{% url 'places' %}">
+  <input id="{{ name }}" name="{{ name }}" value="{{ value|default_if_none:"" }}" required maxlength="200" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Town, ZIP or address" data-places="{% url 'places' %}"{% if wrong == name %} aria-invalid="true" aria-describedby="problem"{% endif %}>
   <ul class="places" id="{{ name }}-places" role="listbox" aria-label="Towns" hidden></ul>
+  <p class="places" data-none hidden>No town starts with that. A ZIP code or an address works too.</p>
 </div>

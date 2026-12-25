@@ -1,94 +1,345 @@
+"""The pages as a browser gets them, before any script has run."""
+
+import re
 from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
+import numpy as np
 import pytest
+from django.conf import settings
+from django.template.defaultfilters import floatformat
+
+from planner.trip import TripRequest, plan_trip
+from planner.web.atlas import drawing, project
+from planner.web.driver import CODE, LOG
+from planner.web.views import EXAMPLES
 
 pytestmark = pytest.mark.django_db
 
 DALLAS_HOUSTON = {"start": "Dallas, TX", "finish": "Houston, TX"}
+NEW_YORK_LOS_ANGELES = dict(zip(("start", "finish"), EXAMPLES[0], strict=True))
+CALIFORNIA = {"start": "San Francisco, CA", "finish": "Los Angeles, CA"}
+
+
+class Page(HTMLParser):
+    """Every element with the words inside it. A tag that is never closed is an error."""
+
+    NO_END = {"meta", "link", "input", "br"}
+
+    def __init__(self, response):
+        super().__init__()
+        self.response, self.open, self.elements = response, [], []
+        self.feed(response.content.decode())
+        self.close()
+        assert self.open == []
+
+    def handle_starttag(self, tag, attrs):
+        element = {"tag": tag, "text": "", **dict(attrs)}
+        self.elements.append(element)
+        if tag not in self.NO_END:
+            self.open.append(element)
+
+    def handle_data(self, text):
+        if self.open and self.open[-1]["tag"] != "script":
+            for element in self.open:
+                element["text"] += text
+
+    def handle_endtag(self, tag):
+        if tag not in self.NO_END:
+            element = self.open.pop()
+            assert element["tag"] == tag
+            element["last"] = len(self.elements)
+
+    def all(self, tag="", kind="") -> list[dict]:
+        """Elements by their tag, by a class, or by both."""
+        return [
+            element
+            for element in self.elements
+            if tag in ("", element["tag"])
+            and (not kind or kind in element.get("class", "").split())
+        ]
+
+    def words(self, tag="html", kind="") -> str:
+        """What it says, with the spaces and line breaks of the template taken out."""
+        return " ".join(self.all(tag, kind)[0]["text"].split())
+
+    def links(self, kind) -> dict[str, str]:
+        """The links in the first box of that class."""
+        box = self.all(kind=kind)[0]
+        inside = self.elements[self.elements.index(box) : box["last"]]
+        return {a["text"].strip(): a["href"] for a in inside if a["tag"] == "a"}
 
 
 @pytest.fixture
-def page(client, internet):
-    internet.has_roads("dallas_houston")
-    return lambda **query: client.get("/", DALLAS_HOUSTON | query)
+def visit(client):
+    return lambda url="/", **query: Page(client.get(url, query))
 
 
-def test_shows_the_trip_without_any_javascript(page):
-    html = page().content.decode()
-    for words in ("Dallas, TX to Houston, TX", "240 miles", "Wilmer, TX", 'class="route line"'):
-        assert words in html
+# --- A trip -----------------------------------------------------------------------------------
 
 
-def test_opens_on_an_example(client, internet):
-    internet.has_roads("chicago_denver")  # any road will do here
-    assert "New York, NY to Los Angeles, CA" in client.get("/").content.decode()
+def test_opens_on_an_example_without_asking_anyone(visit, internet):
+    page = visit()
+    assert page.response.status_code == 200
+    assert page.words("h1") == "New York, NY to Los Angeles, CA"
+    assert "s-maxage" in page.response["Cache-Control"], "a CDN can keep it"
+    assert internet.asked == []
 
 
-def test_every_tag_is_closed(page):
-    class Checker(HTMLParser):
-        void = {"meta", "link", "input", "br", "path", "circle", "rect"}
-        open = []
+@pytest.mark.parametrize("asked", [DALLAS_HOUSTON, NEW_YORK_LOS_ANGELES], ids=["short", "long"])
+def test_the_page_says_the_same_as_the_api(visit, client, asked):
+    page, answer = visit(**asked), client.get("/api/v1/trip", asked).json()
+    cost, stops = f"${answer['total_fuel_cost']:,.2f}", answer["stops"]
+    assert page.words("p", "dollars") == cost
+    assert cost in page.words("title")
+    assert f"${answer['saved']:,.0f} less" in page.words("section", "total")
+    assert f"{answer['distance_miles']:,.0f} miles at 10 mpg" in page.words("p", "adds-up")
 
-        def handle_starttag(self, tag, attrs):
-            if tag not in self.void:
-                self.open.append(tag)
-
-        def handle_endtag(self, tag):
-            if tag not in self.void:
-                assert self.open.pop() == tag
-
-    checker = Checker()
-    checker.feed(page().content.decode())
-    assert checker.open == []
-
-
-def test_a_problem_is_explained_next_to_the_form(page):
-    response = page(start="Springfield")
-    html = response.content.decode()
-    assert response.status_code == 400
-    assert "towns called Springfield" in html
-    assert 'name="start" value="Springfield, MO"' in html, "one click fixes it"
-    assert "Houston, TX" in html, "the other answer is still there"
+    rows = page.all("summary")[1:]  # the first one folds a part of the form
+    assert len(rows) == len(stops)
+    for row, reason, stop in zip(rows, page.all("div", "reason"), stops, strict=True):
+        says = " ".join(row["text"].split())
+        assert says.startswith(f"{stop['number']} Stop {stop['number']}: {stop['city']}")
+        assert _miles("Mile", says) == pytest.approx(stop["mile"], abs=0.55)  # rounded twice
+        assert f"${stop['price']:.3f}" in says
+        assert f"{floatformat(stop['gallons'], 1)} gal, ${stop['cost']:.2f}" in says
+        assert stop["why"] in reason["text"]
+        assert stop["name"] in reason["text"]
 
 
-def test_what_people_type_is_never_run(page, internet):
+def _miles(word: str, text: str) -> int:
+    return int(re.search(rf"\b{word} ([\d,]+)", text)[1].replace(",", ""))
+
+
+def test_the_list_to_copy_has_all_that_a_driver_needs(visit, client):
+    text = visit(**NEW_YORK_LOS_ANGELES).words("pre", "sheet-to-copy")
+    answer = client.get("/api/v1/trip", NEW_YORK_LOS_ANGELES).json()
+    for stop in answer["stops"]:
+        entry = text[text.index(f"{stop['number']}. {stop['city']}, {stop['state']}, mile ") :]
+        assert _miles("mile", entry) == pytest.approx(stop["mile"], abs=0.55)
+        assert f"{stop['name']}, {stop['address']}" in text
+        gallons = floatformat(stop["gallons"], 1)
+        assert f"{gallons} gallons at ${stop['price']:.3f} = ${stop['cost']:.2f}" in text
+    assert "Starts with 25 gallons and arrives with 25 gallons" in text
+    assert "This plan: http://testserver/?start=New+York%2C+NY&finish=Los+Angeles%2C+CA" in text
+
+
+def test_every_option_is_a_link_to_that_plan(visit):
+    options = visit(**NEW_YORK_LOS_ANGELES).links("options")
+    assert len(options) >= 5
+    for url in options.values():
+        page = visit(url)
+        (chosen,) = [a for a in page.all("a") if a.get("aria-current") == "true"]
+        stops, cost = re.fullmatch(r"(\d+) stops?, \$([\d.]+)", chosen["text"]).groups()
+        assert len(page.all("details")[1:]) == int(stops)
+        assert page.words("p", "dollars") == f"${cost}"
+
+
+def test_the_way_in_google_maps_goes_by_the_stops(visit, client):
+    (link,) = [a for a in visit(**NEW_YORK_LOS_ANGELES).all("a") if "google" in a["href"]]
+    by_way_of = parse_qs(urlsplit(link["href"]).query)["waypoints"][0].split("|")
+    stops = client.get("/api/v1/trip", NEW_YORK_LOS_ANGELES).json()["stops"]
+    assert by_way_of == [f"{stop['lat']:.5f},{stop['lng']:.5f}" for stop in stops]
+
+
+def test_a_trip_without_a_stop(visit):
+    page = visit(**DALLAS_HOUSTON, start_gallons=50)
+    assert page.words("p", "dollars") == "$0"
+    assert page.words("p", "adds-up").startswith("No stop needed.")
+    assert "Fuel in the tank" in page.words("section", "stops")
+    assert not page.all(kind="options")
+    assert not page.all(kind="sheet-to-copy")
+
+
+def test_a_trip_where_the_price_list_has_no_stations(visit, internet):
+    internet.has_roads("san_francisco_los_angeles")
+    page = visit(**CALIFORNIA)
+    assert page.words("p", "dollars").startswith("About $")
+    assert page.words("figure", "chart").startswith("No listed prices on this road")
+    signs = page.all(kind="service-sign")
+    assert len(signs) == 3, "one in the list, one on the map and one on the chart"
+    assert all("guess" in sign["class"] for sign in signs)
+    assert "gallons at about $" in page.words("pre", "sheet-to-copy")
+    assert "is an estimate" in page.words("pre", "sheet-to-copy")
+
+
+def test_empty_boxes_and_words_we_do_not_know_are_ignored(visit):
+    page = visit(**DALLAS_HOUSTON, start_gallons="", stop_cost="", utm_source="somewhere")
+    assert page.response.status_code == 200
+
+
+# --- Problems ---------------------------------------------------------------------------------
+
+
+def test_a_problem_is_explained_next_to_the_form(visit):
+    page = visit(start="Springfield", finish="Houston, TX")
+    assert page.response.status_code == 400
+    assert "s-maxage" not in page.response.get("Cache-Control", "")
+    assert page.words("div", "problem").startswith("There are 27 towns called Springfield.")
+    start, finish = page.all("input")[:2]
+    assert (start["value"], finish["value"]) == ("Springfield", "Houston, TX")
+    assert (start["aria-invalid"], start["aria-describedby"]) == ("true", "problem")
+    assert "aria-invalid" not in finish
+
+
+def test_one_click_on_a_suggestion_fixes_it(visit, internet):
+    internet.has_roads("dallas_houston")  # any road will do here
+    suggestions = visit(start="Dallsa, TX", finish="Houston, TX").links("problem")
+    assert "Dallas, TX" in suggestions
+    assert visit(suggestions["Dallas, TX"]).words("h1") == "Dallas, TX to Houston, TX"
+
+
+def test_a_wrong_number_opens_the_part_of_the_form_that_it_is_in(visit):
+    page = visit(**DALLAS_HOUSTON, start_gallons="60")
+    assert page.response.status_code == 400
+    assert "50" in page.words("div", "problem")
+    assert "open" in page.all("details", "more")[0]
+    (wrong,) = [box for box in page.all("input") if "aria-invalid" in box]
+    assert (wrong["name"], wrong["value"]) == ("start_gallons", "60")
+
+
+def test_what_people_type_is_never_run(client, internet):
     internet.will_say("photon.komoot.io", {"features": []})
-    html = page(start="<script>alert(1)</script>").content.decode()
+    asked = {"start": '"><script>alert(1)</script>', "finish": "Houston, TX"}
+    html = client.get("/", asked).content.decode()
     assert "<script>alert(1)" not in html
     assert "&lt;script&gt;alert(1)" in html
+    answer = client.get("/trip.svg", asked)
+    assert answer["Content-Type"].startswith("text/plain")
+    assert answer.status_code == 400
 
 
-def test_empty_boxes_mean_the_default(page):
-    assert page(start_gallons="", stop_cost="").status_code == 200
+# --- The map and the chart --------------------------------------------------------------------
 
 
-def test_the_map_picture_is_a_proper_svg(client, internet):
-    internet.has_roads("chicago_denver")
-    response = client.get("/trip.svg", {"start": "Chicago", "finish": "Denver"})
+@pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
+def test_the_drawn_map_shows_the_same_place_as_the_interactive_one(ends):
+    trip = plan_trip(TripRequest(*ends))
+    picture = drawing(trip)
+    left, top, width, height = map(float, picture["view"].split())
+    south_west, north_east = picture["corners"]
+    corners = project([(lat, lng) for lng, lat in (south_west, north_east)])
+    assert corners == pytest.approx(np.array([(left, top + height), (left + width, top)]), abs=0.1)
+
+    road = np.array(re.findall(r"(-?[\d.]+) (-?[\d.]+)", picture["route"]), dtype=float)
+    assert (road >= (left - 0.1, top - 0.1)).all()
+    assert (road <= (left + width + 0.1, top + height + 0.1)).all()
+    assert [end["name"] for end in picture["ends"]] == list(ends)
+    assert len(picture["stops"]) == len(trip.fuel.stops)
+
+
+@pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
+def test_the_chart_has_every_station_at_its_mile_and_price(visit, ends):
+    trip = plan_trip(TripRequest(*ends))
+    page = visit(start=ends[0], finish=ends[1])
+    dots = re.findall(r"M([\d.]+) ([\d.]+)h0", page.all("path", "dots")[0]["d"])
+    assert len(dots) == len(trip.fuel.pumps)
+    places = {(float(x), float(y)) for x, y in dots}
+    lines = {
+        float(label["text"].strip("$")): 100 - _percent(label["style"], "bottom")
+        for label in page.all("span", "price")
+    }
+    (low, bottom), *_, (high, top) = sorted(lines.items())
+    for pump in trip.fuel.pumps:
+        across = 100 * pump.mile / trip.road.length
+        down = bottom + (pump.price - low) / (high - low) * (top - bottom)
+        near = min(abs(x - across) + abs(y - down) for x, y in places)
+        assert near < 0.25
+    assert low - 0.05 <= min(pump.price for pump in trip.fuel.pumps)
+
+    signs = page.all("button", "service-sign")
+    for sign, stop in zip(signs, trip.fuel.stops, strict=True):
+        assert _percent(sign["style"], "left") == pytest.approx(
+            100 * stop.pump.mile / trip.road.length, abs=0.01
+        )
+        assert float(sign["data-from"]) <= _percent(sign["style"], "left") <= float(sign["data-to"])
+
+
+def _percent(style: str, name: str) -> float:
+    return float(re.search(rf"\b{name}:([\d.]+)%", style)[1])
+
+
+@pytest.mark.parametrize("asked", [DALLAS_HOUSTON, NEW_YORK_LOS_ANGELES], ids=["short", "long"])
+def test_the_picture_names_every_stop(client, asked):
+    response = client.get("/trip.svg", asked)
+    assert response["Content-Type"] == "image/svg+xml"
+    assert "style-src 'unsafe-inline'" in response["Content-Security-Policy"]
+    assert "default-src 'none'" in response["Content-Security-Policy"]
+    svg = "{http://www.w3.org/2000/svg}"
     root = ElementTree.fromstring(response.content)  # noqa: S314, it is our own
-    assert root.tag == "{http://www.w3.org/2000/svg}svg"
-    texts = [text.text for text in root.iter("{http://www.w3.org/2000/svg}text")]
-    assert {"1", "2", "3", "IA", "NE"} <= set(texts)
+    assert root.tag == f"{svg}svg"
+    says = ["".join(text.itertext()) for text in root.iter(f"{svg}text")]
+    trip = client.get("/api/v1/trip", asked).json()
+    assert f"${trip['total_fuel_cost']:,.2f}" in says
+    for stop in trip["stops"]:
+        assert says.count(str(stop["number"])) == 2, "on the map and in the table"
+        assert f"{stop['city']}, {stop['state']}" in says
+        assert f"${stop['price']:.3f}" in says
+
+    height = float(root.get("height"))
+    for group in root.iter(f"{svg}g"):
+        if place := re.fullmatch(r"translate\(([-\d.]+) ([-\d.]+)\)", group.get("transform", "")):
+            assert 0 <= float(place[1]) <= 1000
+            assert 0 <= float(place[2]) <= height
 
 
-def test_the_caption_does_not_cover_the_road(client, internet):
-    internet.has_roads("dallas_houston")  # north to south, so it reaches the bottom of the map
-    root = ElementTree.fromstring(client.get("/trip.svg", DALLAS_HOUSTON).content)  # noqa: S314
-    road = root.find(".//*[@class='route line']").get("d")
-    caption = root.find(".//*[@class='foot']").get("transform")
-    lowest = max(float(point.split()[1]) for point in road.strip("M").split("L"))
-    assert lowest < float(caption.split()[1].rstrip(")"))
+# --- The other pages --------------------------------------------------------------------------
 
 
-def test_the_driver_page_and_the_api_tell_the_same_story(client):
-    html = client.get("/driver").content.decode()
-    driver = client.get("/api/v1/driver").json()
-    for entry in driver["log"]:
-        assert entry["what"] in html
-        assert entry["here"] in html
+def test_the_driver_page_can_prove_what_it_says(visit):
+    """Every claim has a link next to it, and every link goes somewhere."""
+    page, repo = visit("/driver"), settings.BASE_DIR
+    says = page.words()
+    for entry in LOG:
+        assert entry.what in says
+        assert entry.here in says
+        words, url = entry.proof
+        assert {"text": words, "href": url}.items() <= {
+            key: value for a in page.all("a") if a["text"] == words for key, value in a.items()
+        }.items()
+        if url.startswith(CODE):
+            path, _, heading = url.removeprefix(CODE).partition("#")
+            assert (repo / path).is_file()
+            assert not heading or heading in _headings(repo / path)
+        else:
+            assert visit(url.partition("#")[0]).response.status_code in (200, 400)
+            assert not url.partition("#")[2] or f'id="{url.partition("#")[2]}"' in _html(visit("/"))
+    assert "600 small random trips" in says
+    assert "@settings(max_examples=600" in (repo / "tests/test_optimizer.py").read_text("utf-8")
 
 
-def test_scripts_only_come_from_where_we_say(page):
-    policy = page()["Content-Security-Policy"]
+def _html(page: Page) -> str:
+    return page.response.content.decode()
+
+
+def _headings(markdown: Path) -> set[str]:
+    """The names that GitHub gives to the headings of a file."""
+    titles = re.findall(r"^#+ (.+)$", markdown.read_text("utf-8"), re.M)
+    return {re.sub(r"[^\w -]", "", title).strip().lower().replace(" ", "-") for title in titles}
+
+
+def test_the_docs_page(visit):
+    page = visit("/api/docs")
+    assert 'curl "http://testserver/api/v1/trip?start=Dallas,TX&finish=Houston,TX"' in page.words()
+    from_elsewhere = [
+        element
+        for element in page.all("script") + page.all("link")
+        if (element.get("src") or element.get("href")).startswith("https://")
+    ]
+    assert len(from_elsewhere) == 2
+    assert all(element["integrity"].startswith("sha384-") for element in from_elsewhere)
+
+
+def test_a_page_that_is_not_there(visit):
+    page = visit("/nowhere")
+    assert page.response.status_code == 404
+    assert page.words("h1") == "There is no page at this address"
+
+
+@pytest.mark.parametrize("url", ["/", "/driver", "/api/docs", "/nowhere"])
+def test_scripts_only_come_from_where_we_say(client, url):
+    policy = client.get(url)["Content-Security-Policy"]
     assert "script-src 'self' https://unpkg.com;" in policy
+    assert "frame-ancestors 'none'" in policy

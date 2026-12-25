@@ -11,9 +11,11 @@ MILE_STEPS = (25, 50, 100, 200, 500)
 
 def chart(trip) -> dict:
     length = trip.road.length
-    prices = [pump.price for pump in trip.pumps] + [stop.pump.price for stop in trip.stops]
-    if not prices:
-        return {}
+    # Without a listed station near the road there is nothing to compare, so the stops that the
+    # planner made up stand in a row, over the tank.
+    bare = not trip.fuel.pumps
+    prices = [0.0, 1.0] if bare else [pump.price for pump in trip.fuel.pumps]
+    prices += [stop.pump.price for stop in trip.fuel.stops if not bare]
     step = next(s for s in STEPS if (max(prices) - min(prices)) / s <= 5 or s == STEPS[-1])
     low = (min(prices) // step - 0.15) * step
     high = (max(prices) // step + 1) * step
@@ -22,11 +24,11 @@ def chart(trip) -> dict:
         return round(100 * mile / length, 2)
 
     def up(price):
-        return round(100 * (price - low) / (high - low), 2)
+        return 50 if bare else round(100 * (price - low) / (high - low), 2)
 
     tank = settings.TANK_MILES / settings.MILES_PER_GALLON
-    levels = [(0, trip.ask.start_gallons)]
-    for stop in trip.stops:
+    levels = [(0, trip.request.start_gallons)]
+    for stop in trip.fuel.stops:
         levels += [(stop.pump.mile, stop.tank_before), (stop.pump.mile, stop.tank_after)]
     levels.append((length, levels[-1][1] - (length - levels[-1][0]) / settings.MILES_PER_GALLON))
     fuel = "L".join(f"{across(mile)} {100 - 100 * gallons / tank:.1f}" for mile, gallons in levels)
@@ -34,12 +36,13 @@ def chart(trip) -> dict:
     every = next((m for m in MILE_STEPS if length / m <= 7), MILE_STEPS[-1])
     count = int((high - low) / step)
     return {
+        "bare": bare,
         # A line of no length with round ends is a dot, and it stays round when stretched.
-        "dots": "".join(f"M{across(p.mile)} {100 - up(p.price):.1f}h0" for p in trip.pumps),
+        "dots": "".join(f"M{across(p.mile)} {100 - up(p.price):.1f}h0" for p in trip.fuel.pumps),
         "prices": [
             {"dollars": price, "up": up(price)}
             for price in ((low + 0.15 * step) + step * i for i in range(count + 1))
-            if up(price) <= 100
+            if up(price) <= 100 and not bare
         ],
         "states": [
             {"code": code, "left": across(start), "width": across(end - start)}
@@ -58,7 +61,7 @@ def chart(trip) -> dict:
                 "from": across(stop.choices[0].mile if stop.choices else stop.pump.mile),
                 "to": across(min(stop.reach, length)),
             }
-            for stop in trip.stops
+            for stop in trip.fuel.stops
         ],
         "fuel": f"M{fuel}L100 100L0 100Z",
         "level": f"M{fuel}",
@@ -73,6 +76,6 @@ def chart(trip) -> dict:
                 p.station.lng,
                 p.station.lat,
             ]
-            for p in trip.pumps
+            for p in trip.fuel.pumps
         ],
     }

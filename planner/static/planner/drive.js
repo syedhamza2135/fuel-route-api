@@ -139,7 +139,7 @@ function stop() {
 
 document.addEventListener("click", (event) => {
   if (event.target.closest("[data-drive]")) frame ? pause() : start();
-  else if (event.target.closest(".service-sign, .stops summary")) stop();
+  else if (event.target.closest(".service-sign, .strip summary")) stop();
 });
 document.addEventListener("keydown", (event) => event.key === "Escape" && stop());
 document.addEventListener("look-around", () => frame && pause()); // somebody moved the map
@@ -150,7 +150,9 @@ function offer() {
 }
 document.addEventListener("map", offer);
 document.addEventListener("trip", () => {
+  const on_the_road = frame || clock;
   cancelAnimationFrame(frame);
   [clock, frame, arrived] = [0, 0, false];
+  if (on_the_road) tell(null);
   offer();
 });

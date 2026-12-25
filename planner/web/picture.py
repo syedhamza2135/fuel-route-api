@@ -1,0 +1,80 @@
+"""The trip as one picture, to look at anywhere: what it costs, the map, and a table of the stops.
+
+Everything is in pixels, on a sheet 1,000 wide.
+"""
+
+from ..templatetags.fuel import exit_number
+from .atlas import drawing
+
+SIGN = 78  # how high the green sign on top is
+MAP = 625
+ROW = 52
+APART = 26  # a stop's sign and the dot at the end of the road should be this far apart
+
+
+def picture(trip) -> dict:
+    """What planner/picture.svg needs on top of the map."""
+    atlas = drawing(trip, sheet=1000 / MAP)
+    stops = trip.fuel.stops
+    columns = 2 if len(stops) > 6 else 1
+    in_a_column = -(-len(stops) // columns)
+    width = 944 if columns == 1 else 452
+    table = SIGN + MAP + 26
+    foot = table + in_a_column * ROW + 10
+    return {
+        "map": atlas,
+        "picture": {
+            "map": SIGN,
+            "ends": [_end(end) for end in atlas["ends"]],
+            "stops": [_stop(sign) for sign in atlas["stops"]],
+            "rows": [
+                {
+                    "stop": stop,
+                    "x": 28 + 492 * (i // in_a_column),
+                    "y": table + ROW * (i % in_a_column),
+                    "width": width,
+                    "about": _about(stop, letters=90 if columns == 1 else 36),
+                    "ruled": i % in_a_column > 0,
+                }
+                for i, stop in enumerate(stops)
+            ],
+            "foot": foot,
+            "height": foot + 20,
+            "source": trip.road.source.split(",")[0],
+        },
+    }
+
+
+def _about(stop, letters: int) -> str:
+    """Where the station is and what it is called, cut off where the gallons begin."""
+    exit_ = exit_number(stop.pump.station.address)
+    text = (
+        f"Mile {stop.pump.mile:,.0f}{f', exit {exit_}' if exit_ else ''}, {stop.pump.station.name}"
+    )
+    return text if len(text) <= letters else text[: letters - 1].rstrip(" ,") + "…"
+
+
+def _place(left: float, top: float) -> dict:
+    return {"x": round(10 * left, 1), "y": round(SIGN + MAP * top / 100, 1)}
+
+
+def _stop(sign: dict) -> dict:
+    at = _place(sign["left"], sign["top"])
+    if away := sign["away"]:
+        push = max(0, APART - 10 * away["far"])
+        at = {"x": round(at["x"] + away["x"] * push, 1), "y": round(at["y"] + away["y"] * push, 1)}
+    return {"stop": sign["stop"], **at}
+
+
+def _end(end: dict) -> dict:
+    """The dot, and a box with the name that leans the way it should."""
+    width = round(8.6 * len(end["name"]) + 18)
+    box = 12 - width if "east" in end["side"] else -12
+    return {
+        "name": end["name"],
+        "width": width,
+        "box": box,
+        "middle": box + width / 2,
+        "lift": 20 if "south" in end["side"] else -46,
+        **_place(end["left"], end["top"]),
+    }

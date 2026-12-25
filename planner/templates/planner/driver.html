@@ -8,6 +8,7 @@
 
   <h1>About the driver</h1>
   <p class="lead">Truck drivers in the US log every hour of their day on a grid like this one. This is my log. It goes back further than a day.</p>
+  <p class="open-to">I’m open to remote roles and contracts with teams in the US and Europe. <a href="{{ driver.links.site }}">My site has my email</a>.</p>
 
   <section class="sheet" aria-label="Driver's log">
     <dl class="heading">
@@ -26,7 +27,7 @@
         {% for drawn in grid.entries %}<a href="#entry-{{ forloop.counter }}" tabindex="-1" style="left:{{ drawn.left }}%;width:{{ drawn.width }}%;--row:{{ drawn.entry.row }}"></a>{% endfor %}
       </div>
     </div>
-    <p class="scale">The years are real. The widths are not to scale.</p>
+    <p class="scale">The years mark when each thing started. The widths are not to scale.</p>
 
     <div class="remarks">
       <h2>Remarks</h2>
@@ -35,8 +36,8 @@
         {% for entry in log %}
         <li id="entry-{{ forloop.counter }}">
           <h3>{{ entry.when }} <span>{{ entry.status }}</span></h3>
-          <p>{{ entry.what }}</p>
-          <p class="shows"><b>In this project</b> {{ entry.here }}</p>
+          <p>{{ entry.what }}{% if entry.source %} <a href="{{ entry.source.1 }}">{{ entry.source.0 }}</a>{% endif %}</p>
+          <p class="shows"><b>In this project</b> {{ entry.here }} <a href="{{ entry.proof.1 }}">{{ entry.proof.0 }}</a></p>
         </li>
         {% endfor %}
       </ol>
@@ -53,7 +54,6 @@
     <a href="{{ driver.links.site }}">syedhamza.xyz <span>My story and my email</span></a>
     <a href="{{ driver.links.github }}">GitHub <span>More code</span></a>
     <a href="{{ driver.links.linkedin }}">LinkedIn <span>The formal version</span></a>
-    <a href="{% url 'driver-json' %}">This log as JSON <span>GET {% url 'driver-json' %}</span></a>
   </nav>
 </main>
 {% endblock %}

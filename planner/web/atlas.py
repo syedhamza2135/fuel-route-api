@@ -1,4 +1,4 @@
-"""A map drawn by this server: state lines, the road and the stops, as one SVG.
+"""A map drawn by this server: state lines, the road, and where the stops go on it.
 
 It is the picture behind `map.image` in the API, and what the page shows until the interactive
 map has loaded. It needs no map tiles, so it can't be slow or down.
@@ -6,6 +6,7 @@ map has loaded. It needs no map tiles, so it can't be slow or down.
 
 import json
 from functools import cache
+from typing import NamedTuple
 
 import numpy as np
 from django.conf import settings
@@ -15,6 +16,49 @@ from ..geometry import simplify
 SCALE = 100  # drawing units per degree of longitude
 TOP, LEFT = 50.0, -125.0
 SMALL = {"CT", "DE", "MA", "MD", "NH", "NJ", "RI", "VT"}  # too close together on a wide map
+
+
+class Frame(NamedTuple):
+    """The part of the drawing to look at, in drawing units."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+
+    def percent(self, point) -> tuple[float, float]:
+        """A place on it, so that a sign can go there however large the map is on a screen."""
+        x, y = point
+        return float(100 * (x - self.left) / self.width), float(100 * (y - self.top) / self.height)
+
+
+COUNTRY = Frame(-150, 0, 6150, 3500)
+
+
+def drawing(trip=None, sheet: float | None = None) -> dict:
+    """What planner/map.svg needs: the country, and the road if there is one.
+
+    The frame fits the road, and the page keeps some room around it. A `sheet` of paper has its
+    own shape, so there the frame gets that ratio of width to height, with the room inside.
+    """
+    frame, line, route, signs = COUNTRY, None, "", {}
+    if trip:
+        line = project(trip.road.points)
+        frame = _frame(line.min(axis=0), line.max(axis=0), sheet)
+        keep = simplify(trip.road.points, tolerance=frame.width / SCALE * 0.1)
+        route = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in line[keep])
+        signs = _signs(trip, line, frame)
+    return {
+        "view": " ".join(f"{number:.1f}" for number in frame),
+        "ratio": round(frame.width / frame.height, 4),
+        "corners": _corners(frame),
+        "land": _outline()["land"],
+        "borders": _outline()["borders"],
+        "labels": _state_codes(frame, line),
+        "route": route,
+        "unit": round(frame.width / 1000, 3),
+        **signs,
+    }
 
 
 def project(points) -> np.ndarray:
@@ -27,15 +71,24 @@ def _north(lat):
     return np.degrees(np.log(np.tan(np.pi / 4 + np.radians(lat) / 2)))
 
 
-def side(here, there) -> str:
-    """Which way a name should lean, so that it stays on the map and off the road."""
-    up_or_down = "south" if here[1] > there[1] else "north"
-    return f"{up_or_down} {'east' if here[0] > there[0] else 'west'}"
+@cache
+def _outline() -> dict:
+    return json.loads((settings.DATA_DIR / "outline.json").read_text())
 
 
-def corners(view) -> list[list[float]]:
-    """The reverse, for the web map: south-west and north-east as (longitude, latitude)."""
-    left, top, width, height = view
+def _frame(low, high, sheet: float | None) -> Frame:
+    """A box around the road, never smaller than about 100 miles."""
+    width, height = np.maximum(high - low, 100)
+    if sheet:
+        width, height = 1.16 * width, 1.25 * height  # the names go above and below the road
+        width, height = max(width, height * sheet), max(height, width / sheet)
+    x, y = (low + high) / 2 - (width / 2, height / 2)
+    return Frame(float(x), float(y), float(width), float(height))
+
+
+def _corners(frame: Frame) -> list[list[float]]:
+    """The frame for the web map: its south-west and north-east as (longitude, latitude)."""
+    left, top, width, height = frame
 
     def place(x, y):
         north = np.radians(_north(TOP) - y / SCALE)
@@ -45,64 +98,63 @@ def corners(view) -> list[list[float]]:
     return [place(left, top + height), place(left + width, top)]
 
 
-@cache
-def _outline() -> dict:
-    return json.loads((settings.DATA_DIR / "outline.json").read_text())
+def _state_codes(frame: Frame, line) -> list[tuple[str, float, float]]:
+    """Where the two letters of each state go, except where the road would run through them."""
+    unnamed = {"DC"} | (SMALL if frame.width > 2500 else set())
+    road = np.empty((0, 2)) if line is None else line[:: max(len(line) // 400, 1)]
+    return [
+        (code, x, y)
+        for code, (x, y) in _outline()["labels"].items()
+        if code not in unnamed
+        and all(-60 < part < 160 for part in frame.percent((x, y)))
+        and np.hypot(*(road - (x, y)).T).min(initial=np.inf) > 0.022 * frame.width
+    ]
 
 
-def drawing(trip=None, ratio: float = 1.6, caption: int = 0) -> dict:
-    """Everything planner/map.svg needs: the country, and the trip if there is one.
+def _signs(trip, line, frame: Frame) -> dict:
+    def placed(point) -> dict[str, float]:
+        left, top = frame.percent(point)
+        return {"left": round(left, 2), "top": round(top, 2)}
 
-    `caption` leaves that much room under the map. The map is 1,000 wide.
-    """
-    outline = _outline()
-    if trip is None:
-        view, route, spots, ends = (-150, 0, 6150, 3500), "", [], []
-    else:
-        line = project(trip.road.points)
-        view = _frame(line.min(axis=0), line.max(axis=0), ratio)
-        keep = simplify(trip.road.points, tolerance=view[2] / SCALE * 0.1)
-        route = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in line[keep])
-        spots = [
-            (stop, *project([(stop.pump.station.lat, stop.pump.station.lng)])[0])
-            for stop in trip.stops
-        ]
-        ends = [
-            {"name": spot.name, "x": round(x, 1), "y": round(y, 1), "side": side(here, there)}
+    stops = []
+    for stop in trip.fuel.stops:
+        station = stop.pump.station
+        at = project([(station.lat, station.lng)])[0]
+        stops.append(
+            {
+                "stop": stop,
+                **placed(at),
+                "along": round(stop.pump.mile / trip.road.length, 2),
+                "away": _away(at, line, frame),
+            }
+        )
+    return {
+        "ends": [
+            {"name": spot.name, **placed(here), "side": _side(here, there)}
             for spot, here, there in (
                 (trip.start, line[0], line[-1]),
                 (trip.finish, line[-1], line[0]),
             )
-            for x, y in [here]
-        ]
-    left, top, width, height = view
-    unit = width / 1000
-    unnamed = {"DC"} | (SMALL if width > 2500 else set())
-    return {
-        "view": f"{left:.1f} {top:.1f} {width:.1f} {height + caption * unit:.1f}",
-        "corners": corners(view),
-        "land": outline["land"],
-        "borders": outline["borders"],
-        "labels": [
-            (code, x, y)
-            for code, (x, y) in outline["labels"].items()
-            if left < x < left + width and top < y < top + height and code not in unnamed
         ],
-        "route": route,
-        "ends": ends,
-        "stops": [
-            (stop.number, round(x, 1), round(y, 1), round(stop.pump.mile / trip.road.length, 2))
-            for stop, x, y in spots
-        ],
-        "unit": round(unit, 3),
-        "foot": round(top + height, 1),
-        "left": round(left, 1),
+        "stops": stops,
     }
 
 
-def _frame(low, high, ratio):
-    """A box around the route with some room to breathe, never closer than about 150 miles."""
-    width, height = np.maximum((high - low) * 1.16, 150)
-    width, height = max(width, height * ratio), max(height, width / ratio)
-    x, y = (low + high) / 2 - (width / 2, height / 2)
-    return float(x), float(y), float(width), float(height)
+def _away(at, line, frame: Frame) -> dict | None:
+    """If a stop is close to an end of the road: which way to push its sign, and how close it is.
+
+    How close is too close depends on the size of the screen, so the stylesheet decides that.
+    `far` is in percent of the width.
+    """
+    step = min((at - line[0], at - line[-1]), key=lambda step: np.hypot(*step))
+    far = 100 * float(np.hypot(*step)) / frame.width
+    if far > 15:
+        return None
+    x, y = step / np.hypot(*step) if far > 0.01 else (0, 1)
+    return {"x": round(float(x), 2), "y": round(float(y), 2), "far": round(far, 2)}
+
+
+def _side(here, there) -> str:
+    """Which way a name should lean, so that it stays on the map and off the road."""
+    up_or_down = "south" if here[1] > there[1] else "north"
+    return f"{up_or_down} {'east' if here[0] > there[0] else 'west'}"

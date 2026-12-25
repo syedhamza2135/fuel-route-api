@@ -1,0 +1,13 @@
+{% load humanize fuel %}{{ trip.start.name }} to {{ trip.finish.name }}
+{{ trip.road.length|floatformat:0|intcomma }} miles, {{ trip.fuel.stops|length }} fuel stop{{ trip.fuel.stops|length|pluralize }}, {% if trip.fuel.estimated_cost %}about {% endif %}${{ trip.fuel.cost|floatformat:2|intcomma }}
+{% for stop in trip.fuel.stops %}{% with station=stop.pump.station %}
+{{ stop.number }}. {{ station.city }}, {{ station.state }}, mile {{ stop.pump.mile|floatformat:0|intcomma }}
+{{ station.name }}{% if stop.pump.listed %}, {{ station.address }}{% if station.street %}, {{ station.street }}{% endif %}{% endif %}
+{{ stop.gallons|floatformat:1 }} gallons at {% if not stop.pump.listed %}about {% endif %}${{ stop.pump.price|floatformat:3 }} = ${{ stop.cost|floatformat:2 }}
+{% endwith %}{% endfor %}
+Starts with {{ trip.request.start_gallons|gallons }} and arrives with {{ trip.fuel.arrives_with|gallons }}, at 10 miles a gallon.
+{% for note in trip.notes %}{{ note }}
+{% endfor %}The prices have no date on them, so check before you go.
+
+Directions: {{ directions }}
+This plan: {{ page }}

@@ -1,15 +1,15 @@
-"""Who made this, kept as a truck driver's daily log. The page and /api/v1/driver both read it."""
+"""Who made this, kept as a truck driver's daily log."""
 
 from dataclasses import dataclass
 
 ROWS = ("Playing", "Studying", "Trading", "Working")
 HOURS = 24
+CODE = "https://github.com/syedhamza2135/fuel-route-api/blob/main/"
 
 DRIVER = {
     "name": "Syed Hamza",
     "home": "Pakistan, UTC+5",
-    "carrier": "None right now",
-    "looking_for": "A team with a messy problem and room for one more builder",
+    "carrier": "Open to one",
     "links": {
         "site": "https://syedhamza.xyz",
         "github": "https://github.com/syedhamza2135",
@@ -26,6 +26,8 @@ class Entry:
     columns: int
     what: str  # from https://syedhamza.xyz
     here: str  # where it shows up in this project
+    proof: tuple[str, str]  # a link to go and see that
+    source: tuple[str, str] | None = None  # and one for something that somebody else says
 
     @property
     def tick(self) -> str:
@@ -45,8 +47,9 @@ LOG = [
         what="The internet found me through a game. I played Battle Dawn, an online strategy and "
         "diplomacy game. It was my first time online and the first time I dealt with people "
         "I’d never met.",
-        here="Planning fuel stops is a strategy game too. You see as far ahead as the tank "
-        "reaches, and you decide what to buy now.",
+        here="Fuel stops are a strategy game too. You can buy now or wait for cheaper fuel down "
+        "the road. The planner reads the whole road before it picks.",
+        proof=("See New York to Los Angeles", "/"),
     ),
     Entry(
         when="2016",
@@ -54,8 +57,9 @@ LOG = [
         columns=5,
         what="I met code when I was sixteen. My first thought was that it’s like English, "
         "except you have to make a computer understand what you mean.",
-        here="I still want code to read that way. Open planner/trip.py and you can follow a "
-        "whole trip from top to bottom.",
+        here="I still want code to read that way. One short file follows a whole trip from top "
+        "to bottom.",
+        proof=("Read planner/trip.py", CODE + "planner/trip.py"),
     ),
     Entry(
         when="2017",
@@ -66,6 +70,11 @@ LOG = [
         "and coming up with the idea that solves it.",
         here="The brief leaves things open, like how much fuel is in the tank at the start. The "
         "README lists every one of those questions, my answer and the reason.",
+        proof=("Read the answers", CODE + "README.md#what-the-brief-left-open"),
+        source=(
+            "U.S. News ranks COMSATS first in Pakistan for computer science.",
+            "https://www.usnews.com/education/best-global-universities/pakistan/computer-science",
+        ),
     ),
     Entry(
         when="2020",
@@ -75,25 +84,28 @@ LOG = [
         "someone is trusting me with their money, so they get everything I’ve got.",
         here="The total is somebody’s money, so the tests check it against every possible plan "
         "on 600 small random trips.",
+        proof=("See the test", CODE + "tests/test_optimizer.py"),
     ),
     Entry(
         when="After that",
         status="Trading",
         columns=3,
-        what="Financial markets pulled me in. I traded with a prop firm and did well. Once my "
-        "payouts got big, they asked me to leave.",
+        what="Financial markets pulled me in. I traded with a prop firm and did well. I did well "
+        "enough that once my payouts got big, they asked me to leave.",
         here="The price chart. It has miles along the bottom instead of time, and the truck "
         "fills up where the price is low.",
+        proof=("See the chart", "/#chart"),
     ),
     Entry(
         when="Then",
         status="Working",
         columns=3,
-        what="I worked with an agency in Mountain View on two of its clients, an early-stage VC "
-        "firm and an AI guardrails startup in San Francisco and New York. I built their content "
-        "system and learned a bit about writing along the way.",
+        what="So I started over. I worked with an agency in Mountain View on two of its clients, "
+        "an early-stage VC firm and an AI guardrails startup in San Francisco and New York. I "
+        "built their content system and learned a bit about writing along the way.",
         here="Every fuel stop says in a sentence why it was picked, and every error says what "
         "to do about it.",
+        proof=("See an error", "/?start=Springfield&finish=Denver%2C+CO"),
     ),
     Entry(
         when="Now",
@@ -103,13 +115,9 @@ LOG = [
         "more builder. My favorite part is the start, when nobody has written any code yet.",
         here="This project started with a price list that has no coordinates, stations that are "
         "on it twice, and a road to Buffalo that cuts through Canada.",
+        proof=("See the road to Buffalo", "/?start=Detroit%2C+MI&finish=Buffalo%2C+NY"),
     ),
 ]
-
-
-def as_json() -> dict:
-    keep = ("when", "status", "what", "here")
-    return DRIVER | {"log": [{name: getattr(entry, name) for name in keep} for entry in LOG]}
 
 
 def grid() -> dict:

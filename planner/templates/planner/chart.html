@@ -1,25 +1,27 @@
 {% load humanize %}
 <figure class="chart" id="chart">
   <figcaption>
-    <h2>Every price along the road</h2>
-    <p>Each dot is a station. The lower it sits, the cheaper the fuel.</p>
+    {% if chart.bare %}<h2>No listed prices on this road</h2>
+    {% if trip.fuel.stops %}<p>{% if trip.fuel.stops|length == 1 %}The sign marks an estimated stop{% else %}The signs mark estimated stops{% endif %} at the state average.</p>{% endif %}
+    {% else %}<h2>Every price along the road</h2>
+    <p>Each dot is a station. The lower it sits, the cheaper the fuel.</p>{% endif %}
   </figcaption>
   <div class="along">
-  <div class="plot">
-    {% for price in chart.prices %}<span class="price" style="bottom:{{ price.up }}%">${{ price.dollars|floatformat:2 }}</span>{% endfor %}
-    <div class="within" hidden></div>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="dots" id="dots" d="{{ chart.dots }}"/></svg>
-    {% for spot in chart.stops %}<button class="service-sign" type="button" data-stop="{{ spot.stop.number }}" data-from="{{ spot.from }}" data-to="{{ spot.to }}" style="left:{{ spot.left }}%;bottom:{{ spot.up }}%" aria-label="Stop {{ spot.stop.number }}, {{ spot.stop.pump.station.city }}">{{ spot.stop.number }}</button>{% endfor %}
-    <i class="here" hidden></i>
-    <div class="tip" role="status" hidden></div>
+    <div class="plot{% if chart.bare %} bare{% endif %}">
+      {% for price in chart.prices %}<span class="price" style="bottom:{{ price.up }}%">${{ price.dollars|floatformat:2 }}</span>{% endfor %}
+      <div class="within" hidden></div>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="dots" d="{{ chart.dots }}"/></svg>
+      {% for spot in chart.stops %}<button class="service-sign{% if not spot.stop.pump.listed %} guess{% endif %}" type="button" tabindex="-1" data-stop="{{ spot.stop.number }}" data-from="{{ spot.from }}" data-to="{{ spot.to }}" style="left:{{ spot.left }}%;bottom:{{ spot.up }}%" aria-label="Stop {{ spot.stop.number }}, {{ spot.stop.pump.station.city }}">{{ spot.stop.number }}</button>{% endfor %}
+      <i class="here" hidden></i>
+      <div class="tip" role="status" hidden></div>
+    </div>
+    <div class="states" aria-hidden="true">{% for state in chart.states %}<span style="left:{{ state.left }}%;width:{{ state.width }}%"><b>{{ state.code }}</b></span>{% endfor %}</div>
+    <div class="tank">
+      <span class="level">Full</span><span class="level">Empty</span>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Fuel in the tank along the way"><path class="fuel" d="{{ chart.fuel }}"/><path class="line" d="{{ chart.level }}"/></svg>
+    </div>
+    <div class="miles" aria-hidden="true"><span class="level">Mile</span>{% for mark in chart.miles %}<span{% if mark.mile %} class="mark"{% endif %} style="left:{{ mark.left }}%">{{ mark.mile|intcomma }}</span>{% endfor %}</div>
+    <i class="now" hidden></i>
   </div>
-  <div class="states" aria-hidden="true">{% for state in chart.states %}<span style="left:{{ state.left }}%;width:{{ state.width }}%"><b>{{ state.code }}</b></span>{% endfor %}</div>
-  <div class="tank">
-    <span class="level">Full</span><span class="level">Empty</span>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Fuel in the tank along the way"><path class="fuel" d="{{ chart.fuel }}"/><path class="line" d="{{ chart.level }}"/></svg>
-  </div>
-  <div class="miles" aria-hidden="true"><span class="level">Mile</span>{% for mark in chart.miles %}<span{% if mark.mile %} class="mark"{% endif %} style="left:{{ mark.left }}%">{{ mark.mile|intcomma }}</span>{% endfor %}</div>
-  <i class="now" hidden></i>
-  </div>
-  <p class="aside">I used to trade with a prop firm, so I read a lot of charts. Those had time along the bottom. This one has miles. <a href="{% url 'driver' %}">More about me</a></p>
+  <p class="aside">I’m Syed Hamza. I used to trade with a prop firm, so I read a lot of charts. This one has miles along the bottom. <a href="{% url 'driver' %}">More about me</a></p>
 </figure>

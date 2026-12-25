@@ -1,19 +1,24 @@
+from typing import Any
 from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.csp import CSP
+from django.views.decorators.csp import csp_override
 
-from ..api.serializers import TripQuery
-from ..api.views import FOR_THE_CDN, how_long_to_keep
+from ..api.problems import wrong_fields
+from ..api.serializers import POLYLINE_TOLERANCE
 from ..geometry import encode
+from ..inputs import TripQuery
 from ..names import STATES
 from ..problems import TripProblem
-from ..trip import Ask, Trip, plan_trip
+from ..trip import Trip, TripRequest, plan_trip
 from .atlas import drawing
 from .chart import chart
 from .driver import DRIVER, LOG, grid
+from .picture import picture
 
 EXAMPLES = [
     ("New York, NY", "Los Angeles, CA"),
@@ -26,77 +31,92 @@ EXAMPLES = [
 
 def trip_page(request):
     """A trip on a map. It opens on an example, so there is something to look at right away."""
-    asked = request.GET if request.GET else dict(zip(("start", "finish"), EXAMPLES[0], strict=True))
+    # Links from elsewhere can have extra names in them, and an empty box means "the default".
+    names = TripQuery().fields
+    asked = {name: value for name, value in request.GET.items() if name in names and value != ""}
+    if not {"start", "finish"} & request.GET.keys():
+        asked |= dict(zip(("start", "finish"), EXAMPLES[0], strict=True))
     found = _plan(asked)
-    trip, problem = (found, None) if isinstance(found, Trip) else (None, found)
-    context = {
-        "asked": asked,
-        "trip": trip,
-        "problem": problem,
-        "examples": [
-            {"name": " to ".join(end.split(",")[0] for end in ends), "url": trip_url(Ask(*ends))}
-            for ends in EXAMPLES
+    context: dict[str, Any] = {"asked": asked, "driver": DRIVER}
+    if isinstance(found, Trip):
+        context |= _show(
+            found, page=request.build_absolute_uri(_page_url(found.request.as_query()))
+        )
+        response = render(request, "planner/trip.html", context)
+        response["Cache-Control"] = settings.CDN_CACHE
+        return response
+    context |= {
+        "problem": found,
+        "wrong": found.extra.get("field"),
+        "suggestions": [
+            {"name": name, "url": _page_url(asked | {found.extra["field"]: name})}
+            for name in found.extra.get("suggestions", [])
         ],
-        "map": (picture := drawing(trip)),
-        "for_scripts": {"frame": picture["corners"]},
+        "examples": _examples(),
+        "map": (country := drawing()),
+        "for_scripts": {"frame": country["corners"]},
     }
-    if trip:
-        context |= {
-            "chart": (drawn := chart(trip)),
-            "options": _options(trip),
-            "directions": directions(trip),
-            "json_url": reverse("trip") + "?" + urlencode(trip.ask.as_query()),
-            "for_scripts": _for_scripts(trip, picture, drawn.get("stations", [])),
-        }
-    response = render(
-        request, "planner/trip.html", context, status=problem.status if problem else 200
-    )
-    if trip:
-        response["Cache-Control"] = how_long_to_keep(trip)
-    return response
+    return render(request, "planner/trip.html", context, status=found.status)
 
 
+@csp_override({"default-src": [CSP.NONE], "style-src": [CSP.UNSAFE_INLINE]})
 def trip_image(request):
-    """The same map as a picture, drawn here from state lines and the route."""
+    """The trip as a picture, drawn here from state lines and the route."""
     trip = _plan(request.GET)
     if isinstance(trip, TripProblem):
-        return HttpResponse(trip.detail, status=trip.status, content_type="text/plain")
-    context = {"trip": trip, "map": drawing(trip, caption=58), "alone": True}
-    response = render(request, "planner/map.svg", context, content_type="image/svg+xml")
-    response["Cache-Control"] = how_long_to_keep(trip)
+        return HttpResponse(
+            trip.detail, status=trip.status, content_type="text/plain; charset=utf-8"
+        )
+    context = {"trip": trip, **picture(trip)}
+    response = render(request, "planner/picture.svg", context, content_type="image/svg+xml")
+    response["Cache-Control"] = settings.CDN_CACHE
     return response
 
 
 def driver_page(request):
     context = {"driver": DRIVER, "log": LOG, "grid": grid()}
     response = render(request, "planner/driver.html", context)
-    response["Cache-Control"] = FOR_THE_CDN
+    response["Cache-Control"] = settings.CDN_CACHE
     return response
 
 
 def _plan(asked) -> Trip | TripProblem:
-    # An empty box in the form means "the default", not "nothing".
-    query = TripQuery(data={name: value for name, value in asked.items() if value != ""})
+    query = TripQuery(data=asked)
     if not query.is_valid():
-        name, messages = next(iter(query.errors.items()))
-        missing = messages[0].code == "required"
-        detail = f"Where does the trip {name}?" if missing else str(messages[0])
-        return TripProblem("check_these_fields", detail, field=name)
+        return wrong_fields(query.errors)
     try:
-        return plan_trip(Ask(**query.validated_data))
+        return plan_trip(TripRequest(**query.validated_data))
     except TripProblem as problem:
         return problem
 
 
-def _for_scripts(trip: Trip, picture: dict, stations: list) -> dict:
+def _show(trip: Trip, page: str) -> dict[str, Any]:
+    """Everything the page has to say about a trip. `page` is its own address, to share."""
+    atlas, prices = drawing(trip), chart(trip)
+    options = _options(trip)
+    return {
+        "trip": trip,
+        "map": atlas,
+        "chart": prices,
+        "options": options,
+        "recommended": next(option for option in options if option["option"].recommended),
+        "directions": directions(trip),
+        "page": page,
+        "json_url": reverse("trip") + "?" + urlencode(trip.request.as_query()),
+        "examples": _examples(without=(trip.start.name, trip.finish.name)),
+        "for_scripts": _for_scripts(trip, atlas, prices["stations"]),
+    }
+
+
+def _for_scripts(trip: Trip, atlas: dict, stations: list) -> dict:
     """What the map and the drive need to know. The words on the page don't depend on it."""
     return {
-        "frame": picture["corners"],
-        "route": encode(trip.road.points),
+        "frame": atlas["corners"],
+        "route": encode(trip.road.simplified(POLYLINE_TOLERANCE).points),
         "length": trip.road.length,
         "ends": [
             [spot.name, end["side"], spot.lng, spot.lat]
-            for spot, end in zip((trip.start, trip.finish), picture["ends"], strict=True)
+            for spot, end in zip((trip.start, trip.finish), atlas["ends"], strict=True)
         ],
         "states": [[STATES[code], round(start, 1)] for code, start, _ in trip.states],
         "stations": stations,
@@ -105,45 +125,57 @@ def _for_scripts(trip: Trip, picture: dict, stations: list) -> dict:
                 "number": stop.number,
                 "at": [stop.pump.station.lng, stop.pump.station.lat],
                 "town": f"{stop.pump.station.city}, {stop.pump.station.state}",
+                "listed": stop.pump.listed,
                 "mile": round(stop.pump.mile, 2),
+                "price": stop.pump.price,
+                "gallons": stop.gallons,
+                "cost": stop.cost,
                 "before": round(stop.tank_before, 2),
                 "after": round(stop.tank_after, 2),
-                "cost": stop.cost,
             }
-            for stop in trip.stops
+            for stop in trip.fuel.stops
         ],
-        "gallons": trip.ask.start_gallons,
+        "gallons": trip.request.start_gallons,
         "tank": settings.TANK_MILES / settings.MILES_PER_GALLON,
-        "reserve": settings.RESERVE_MILES,
+        "reserve": trip.request.reserve_miles,
         "mpg": settings.MILES_PER_GALLON,
     }
 
 
 def _options(trip: Trip) -> list[dict]:
     """The best plan for each number of stops, as links that ask for exactly that one."""
-    ask = trip.ask.as_query()
+    query = {name: value for name, value in trip.request.as_query().items() if name != "stops"}
     return [
         {
-            "stops": plan.stops,
-            "cost": plan.cost,
-            "chosen": plan.stops == len(trip.stops),
-            "saves": round(trip.cost - plan.cost, 2),
-            "costs_more": round(plan.cost - trip.cost, 2),
-            "url": reverse("trip-page")
-            + "?"
-            + urlencode(ask | {"max_stops": plan.stops, "stop_cost": 0}),
+            "option": option,
+            "saves": round(trip.fuel.cost - option.cost, 2),
+            "costs_more": round(option.cost - trip.fuel.cost, 2),
+            "url": _page_url(query if option.recommended else query | {"stops": option.stops}),
         }
-        for plan in trip.options
+        for option in trip.fuel.options
     ]
 
 
-def trip_url(ask: Ask) -> str:
-    return reverse("trip-page") + "?" + urlencode(ask.as_query())
+def _examples(without: tuple[str, str] | None = None) -> list[dict]:
+    return [
+        {
+            "name": " to ".join(end.split(",")[0] for end in ends),
+            "url": _page_url(dict(zip(("start", "finish"), ends, strict=True))),
+        }
+        for ends in EXAMPLES
+        if ends != without
+    ]
+
+
+def _page_url(query: dict) -> str:
+    return reverse("trip-page") + "?" + urlencode(query)
 
 
 def directions(trip: Trip) -> str:
     """The trip in Google Maps, by way of the fuel stops. It takes at most nine."""
-    points = [f"{stop.pump.station.lat:.5f},{stop.pump.station.lng:.5f}" for stop in trip.stops]
+    points = [
+        f"{stop.pump.station.lat:.5f},{stop.pump.station.lng:.5f}" for stop in trip.fuel.stops
+    ]
     return "https://www.google.com/maps/dir/?api=1&travelmode=driving&" + "&".join(
         (
             f"origin={trip.start.lat:.5f},{trip.start.lng:.5f}",

@@ -1,0 +1,23 @@
+{% load humanize fuel %}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 {{ picture.height }}" width="1000" height="{{ picture.height }}" role="img">
+<title>{{ trip.start.name }} to {{ trip.finish.name }}: {{ trip.road.length|floatformat:0|intcomma }} miles, {{ trip.fuel.stops|length }} fuel stop{{ trip.fuel.stops|length|pluralize }}, {% if trip.fuel.estimated_cost %}about {% endif %}${{ trip.fuel.cost|floatformat:2|intcomma }}</title>
+<style>
+text { fill: #12241e; font: 600 17px Overpass, "Segoe UI", system-ui, sans-serif }
+.paper { fill: #fff } .sign rect { fill: #006747 } .sign text { fill: #fff } .sign .total { font-size: 44px; font-weight: 800; text-anchor: end }
+.water { fill: #c8dbe0 } .land { fill: #e9ede4 } .borders { fill: none; stroke: #b3beb2; vector-effect: non-scaling-stroke }
+.route { fill: none; stroke-linecap: round; stroke-linejoin: round }
+.route.marker { stroke: #ffd100; stroke-width: calc(13px * var(--unit)) } .route.line { stroke: #12241e; stroke-width: calc(2.5px * var(--unit)) }
+.atlas .state { fill: #53645d; font-size: 14px; opacity: .8; text-anchor: middle }
+.end circle { fill: #12241e; stroke: #fff; stroke-width: 3 } .end rect { fill: #fff; stroke: #b3beb2 } .end text { font-size: 15px; font-weight: 700; text-anchor: middle }
+.number rect { fill: #0b4ea2; stroke: #fff; stroke-width: 2 } .number text { fill: #fff; font-weight: 800; text-anchor: middle } .guess rect { fill: #fff; stroke: #0b4ea2; stroke-dasharray: 4 3 } .guess text { fill: #0b4ea2 }
+.row .town { font-size: 18px; font-weight: 700 } .row .quiet, .small { fill: #53645d; font-size: 14px; font-weight: 500 } .right { text-anchor: end } .rule { stroke: #d6ddd6 }
+</style>
+<rect class="paper" width="1000" height="{{ picture.height }}"/>
+<g class="sign"><rect width="1000" height="{{ picture.map }}"/><text x="28" y="36" style="font-size:24px;font-weight:800">{{ trip.start.name }} to {{ trip.finish.name }}</text><text x="28" y="61">{{ trip.road.length|floatformat:0|intcomma }} miles, {{ trip.fuel.stops|length }} fuel stop{{ trip.fuel.stops|length|pluralize }}, {{ trip.fuel.gallons|floatformat:1 }} gallons</text><text class="total" x="972" y="57">{% if trip.fuel.estimated_cost %}<tspan style="font-size:20px">About </tspan>{% endif %}${{ trip.fuel.cost|floatformat:2|intcomma }}</text></g>
+<rect class="water" y="{{ picture.map }}" width="1000" height="625"/>
+{% include "planner/map.svg" %}
+{% for end in picture.ends %}<g class="end" transform="translate({{ end.x }} {{ end.y }})"><circle r="7"/><rect x="{{ end.box }}" y="{{ end.lift }}" width="{{ end.width }}" height="26" rx="5"/><text x="{{ end.middle }}" y="{{ end.lift|add:18 }}">{{ end.name }}</text></g>
+{% endfor %}{% for sign in picture.stops %}<g class="number{% if not sign.stop.pump.listed %} guess{% endif %}" transform="translate({{ sign.x }} {{ sign.y }})"><rect x="-14" y="-14" width="28" height="28" rx="6"/><text y="6">{{ sign.stop.number }}</text></g>
+{% endfor %}{% for row in picture.rows %}{% with stop=row.stop station=row.stop.pump.station %}<g class="row" transform="translate({{ row.x }} {{ row.y }})">{% if row.ruled %}<path class="rule" d="M0 -8.5H{{ row.width }}"/>{% endif %}<g class="number{% if not stop.pump.listed %} guess{% endif %}" transform="translate(14 17)"><rect x="-14" y="-14" width="28" height="28" rx="6"/><text y="6">{{ stop.number }}</text></g><text class="town" x="42" y="14">{{ station.city }}, {{ station.state }}</text><text class="quiet" x="42" y="33">{{ row.about }}</text><text class="town right" x="{{ row.width }}" y="14">{% if not stop.pump.listed %}about {% endif %}${{ stop.pump.price|floatformat:3 }}</text><text class="quiet right" x="{{ row.width }}" y="33">{{ stop.gallons|floatformat:1 }} gal, ${{ stop.cost|floatformat:2 }}</text></g>
+{% endwith %}{% endfor %}<text class="small" x="28" y="{{ picture.foot }}">{% if trip.fuel.stops %}Starts with {{ trip.request.start_gallons|gallons }}, arrives with {{ trip.fuel.arrives_with|gallons }}.{% else %}No stop needed. The fuel in the tank covers it.{% endif %}</text>
+<text class="small right" x="972" y="{{ picture.foot }}">Road from {{ picture.source }}, © OpenStreetMap contributors</text>
+</svg>
