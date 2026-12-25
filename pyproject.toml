@@ -33,7 +33,7 @@ serve = ["gunicorn"]
 package = false
 
 [tool.vercel.scripts]
-build = "python manage.py load_data"
+build = "python manage.py migrate && python manage.py load_data"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
@@ -50,7 +50,7 @@ ignore = ["RUF012", "N818"]
 allowed-confusables = ["’"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S311"]
+"tests/**" = ["S101", "S311", "S603"]
 "planner/migrations/**" = ["E501"]
 "scripts/**" = ["S101", "S310", "SIM905"]
 
