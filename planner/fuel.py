@@ -108,22 +108,24 @@ def plan_fuel(
     """The cheapest stops along this road, when an extra stop has to save `stop_cost` dollars.
 
     `stops` asks for that many of them instead. `settle` means that nobody asked for this much
-    fuel at the finish, so less will do if the stations can't provide it.
+    fuel at the finish, so less will do if the listed stations can't provide it. A road without
+    any gets an estimated stop, or a trip through California would come out as free.
     """
     listed = pumps = prices.along(road)
     notes: list[str] = []
     solver = _solver(road, pumps, truck)
-    if solver.farthest < solver.goal and settle and solver.farthest >= road.length:
+    can_settle = settle and solver.farthest >= road.length
+    if solver.farthest < solver.goal and not (listed and can_settle):
+        pumps = listed + estimated_stops(road, listed, prices.averages)
+        pumps.sort(key=lambda pump: pump.mile)
+        solver = _solver(road, pumps, truck)
+    if solver.farthest < solver.goal:
+        if not can_settle:
+            raise _impossible(road, pumps, truck, solver)
         most = _tenths(floor, solver.farthest - road.length + truck.reserve)
         truck = replace(truck, at_finish=most * settings.MILES_PER_GALLON)
         solver = _solver(road, pumps, truck)
         notes.append(_why_it_settles(road, listed, most))
-    elif solver.farthest < solver.goal:
-        pumps = listed + estimated_stops(road, listed, prices.averages)
-        pumps.sort(key=lambda pump: pump.mile)
-        solver = _solver(road, pumps, truck)
-        if solver.farthest < solver.goal:
-            raise _impossible(road, pumps, truck, solver)
 
     careless = solver.fill_when_low()
     most = max(careless.stops + EXTRA_STOPS, solver.best(stop_cost).stops, stops or 0)
@@ -146,6 +148,9 @@ def plan_fuel(
         pumps[i] = named(pumps[i])
     if estimates[chosen]:
         notes.append(_what_is_estimated(estimates[chosen], listed))
+    could_drive_on = truck.at_start - truck.reserve >= road.length
+    if settle and could_drive_on and truck.at_finish == truck.at_start:
+        notes.append(_why_it_stops_at_all(plan.stops))
     return FuelPlan(
         stops=_stops(plan, pumps, truck, solver),
         options=[
@@ -263,6 +268,14 @@ def _why_it_settles(road: Road, listed: list[Pump], most: float) -> str:
     return (
         f"The last listed station is {road.length - listed[-1].mile:.0f} miles before the finish, "
         f"so the most it can arrive with is {gallons(most)}."
+    )
+
+
+def _why_it_stops_at_all(count: int) -> str:
+    what = "The stop buys" if count == 1 else "The stops buy"
+    return (
+        f"It can get there without stopping. {what} back the fuel it burns, so the total covers "
+        "the trip."
     )
 
 

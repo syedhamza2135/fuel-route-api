@@ -47,8 +47,12 @@ class PriceList:
         self.prices = np.array(prices, dtype=float)
 
     def along(self, road: Road) -> list[Pump]:
-        """The stations near this road, in the order the truck passes them."""
-        distance, mile = road.nearest(self.points, within=settings.MAX_DETOUR_MILES)
+        """The stations near this road, in the order the truck passes them.
+
+        On a trip of a few miles, near is closer: nobody drives further for fuel than for the trip.
+        """
+        near_enough = min(settings.MAX_DETOUR_MILES, road.length / 2)
+        distance, mile = road.nearest(self.points, within=near_enough)
         near = np.flatnonzero(np.isfinite(distance))
         near = near[np.argsort(mile[near], kind="stable")]
         return [

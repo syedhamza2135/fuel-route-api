@@ -66,7 +66,7 @@ def prices_at(plan):
 
 @st.composite
 def questions(draw):
-    length = draw(st.integers(20, 1800))
+    length = draw(st.integers(2, 40) | st.integers(20, 1800))
     station = st.tuples(
         st.integers(0, length),
         st.integers(2500, 4500).map(lambda mills: mills / 1000),
@@ -153,6 +153,7 @@ def check_the_driving(plan, question):
         assert stop.number == number
         off = stop.pump.detour
         assert 0.25 <= off <= 5
+        assert 2 * off <= length, "drove further for fuel than for the trip"
         assert stop.pump.mile >= here
         fuel -= (stop.pump.mile - here) / 10
         here = stop.pump.mile
@@ -356,12 +357,57 @@ def test_compares_with_a_driver_who_ignores_prices():
 # --- Too little fuel, and holes in the price list ---------------------------------------------
 
 
-def test_a_short_hop_does_not_need_a_station():
-    plan = plan_fuel(road(20), price_list(FAR_AWAY), truck(), settle=True)
+BUYS_IT_BACK = (
+    "It can get there without stopping. The stop buys back the fuel it burns, so the total covers "
+    "the trip."
+)
+
+
+def test_a_road_without_a_listed_station_still_has_a_total():
+    plan = plan_fuel(road(150), price_list(FAR_AWAY), truck(), settle=True)
+    (stop,) = plan.stops
+    assert not stop.pump.listed
+    assert plan.gallons == pytest.approx(15.05), "150 miles, and half a mile for the detour"
+    assert plan.cost == pytest.approx(15.05 * 3)
+    assert plan.arrives_with == 25
+    assert plan.notes == [
+        "The price list has no stations near this road, so 1 stop is an estimate: any truck stop "
+        "near that point, at the average listed price in its state.",
+        BUYS_IT_BACK,
+    ]
+
+
+def test_a_place_without_any_price_has_no_total():
+    """Washington, DC isn't in the price list, so there is not even an average."""
+    washington = Road.from_points(np.array([(38.90, -77.04), (38.91, -77.01)]), 3)
+    plan = plan_fuel(washington, price_list(FAR_AWAY), truck(), settle=True)
     assert plan.stops == []
-    assert plan.arrives_with == pytest.approx(23)
-    assert "arrives with 23 gallons" in plan.notes[0]
+    assert plan.arrives_with == pytest.approx(24.7)
+    assert plan.notes == [
+        "The price list has no station near this road to fill up at, so it arrives with 24.7 "
+        "gallons."
+    ]
     assert (plan.cost, plan.gallons, plan.price_paid, plan.saved) == (0, 0, None, None)
+
+
+def test_says_why_a_short_trip_stops_at_all():
+    prices = price_list((100, 3.0))
+    assert plan_fuel(road(224), prices, truck(), settle=True).notes == [BUYS_IT_BACK]
+    assert plan_fuel(road(226), prices, truck(), settle=True).notes == [], "it has to stop"
+    assert plan_fuel(road(224), prices, truck()).notes == [], "asked to arrive with this much"
+    full = plan_fuel(road(300), prices, truck(start=50), settle=True)
+    assert (len(full.stops), full.notes) == (1, []), "this stop buys less than it burns"
+
+    small_tank = Truck(tank=100, reserve=0, at_start=95, at_finish=95)
+    both = plan_fuel(road(90), price_list((20, 2.0), (89, 3.0)), small_tank, settle=True)
+    assert len(both.stops) == 2
+    assert both.notes == [BUYS_IT_BACK.replace("The stop buys", "The stops buy")]
+
+
+def test_nobody_drives_further_for_fuel_than_for_the_trip():
+    prices = price_list((2, 1.0, 4), (3, 3.5, 1.4))
+    assert prices_at(plan_fuel(road(9), prices, truck(), settle=True)) == [(2, 1.0)]
+    assert prices_at(plan_fuel(road(3), prices, truck(), settle=True)) == [(3, 3.5)]
 
 
 def test_arrives_with_less_when_the_last_station_is_far_from_the_finish():
