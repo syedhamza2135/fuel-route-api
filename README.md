@@ -1,130 +1,139 @@
 # Fuel route API
 
-Give it a start and a finish in the USA. It returns the route, the cheapest places to buy fuel on the way, and what the fuel costs in total.
+Give it a start and a finish in the lower 48 states. It finds the cheapest places to buy fuel on the way, draws the trip on a map and adds up what the fuel costs.
 
-Django 6.1, Django REST Framework, numpy. No API keys needed.
+**Live:** [the map](https://fuel-route-api.vercel.app) and [the API docs](https://fuel-route-api.vercel.app/api/docs)
+
+[![New York to Los Angeles with seven fuel stops](docs/page.png)](https://fuel-route-api.vercel.app)
+
+It began as a coding exercise. You get 8,151 rows of fuel prices and a truck that does 500 miles on a tank, at 10 miles to the gallon. Where should it stop?
+
+From New York to Los Angeles, the answer is 7 stops and $878.63. A driver who fills up whenever the tank runs low pays $94 more.
 
 ## Run it
 
-You need Python 3.12 or newer.
+You need [uv](https://docs.astral.sh/uv/). There are no keys and no accounts.
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-source .venv/bin/activate       # macOS and Linux
-
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py load_stations
-python manage.py runserver
+uv sync
+uv run python manage.py migrate
+uv run python manage.py load_data
+uv run python manage.py runserver
 ```
 
-Then open:
+Then open http://127.0.0.1:8000. With Docker it is `docker build -t fuel-route .` and `docker run -p 8000:8000 fuel-route`.
 
-- **JSON:** http://127.0.0.1:8000/api/trip/?start=New%20York,%20NY&finish=Los%20Angeles,%20CA
-- **Map:** http://127.0.0.1:8000/?start=New%20York,%20NY&finish=Los%20Angeles,%20CA
-
-There is a Postman collection in `postman/`. With Docker: `docker build -t fuel-route .` and `docker run -p 8000:8000 fuel-route`.
+For Postman, import the file in `postman/`, send the first request and open the Visualize tab.
 
 ## The API
 
-`GET /api/trip/` with query parameters, or `POST /api/trip/` with the same fields as JSON.
+```
+GET /api/v1/trip?start=Dallas,TX&finish=Houston,TX
+```
 
-| Field | Required | What it is |
+`start` and `finish` take a town, a ZIP code, a street address or `lat,lng`. The rest is optional. `POST` takes the same fields as JSON.
+
+| Setting | Default | What it is |
 |---|---|---|
-| `start`, `finish` | yes | A town (`Dallas, TX`, or just `Chicago`), a street address, or `lat,lng` |
-| `start_full` | no | `true` if the truck leaves with a full tank that is already paid for |
-| `stop_cost` | no | Dollars a stop has to save to be worth making. Default 5 |
+| `start_gallons` | 25 | Fuel in the tank at the start. The tank holds 50. |
+| `finish_gallons` | what it started with, up to 25 | Fuel to have left at the finish |
+| `reserve_miles` | 25 | Never pull off the road with less than this |
+| `stop_cost` | 10 | Dollars an extra stop has to save |
+| `stops` | the best number | Ask for this many instead |
+
+The answer, with some fields left out:
 
 ```json
 {
-  "map_url": "http://127.0.0.1:8000/?start=Dallas%2C+TX&finish=Houston%2C+TX&start_full=False",
   "distance_miles": 240.0,
-  "total_fuel_cost": 66.14,
-  "total_gallons": 24.0,
-  "average_price_on_route": 3.06,
-  "saved_vs_average_price": 7.31,
-  "note": null,
-  "fuel_stops": [
+  "total_fuel_cost": 66.28,
+  "total_gallons": 24.05,
+  "saved": 6.77,
+  "stops": [
     {
-      "stop": 1,
-      "mile": 17,
-      "listed": true,
+      "number": 1,
+      "mile": 15.8,
       "name": "One9 #1248",
       "address": "I-45, EXIT 271",
       "city": "Wilmer",
       "state": "TX",
-      "price_per_gallon": 2.756,
-      "gallons": 24.0,
-      "cost": 66.14
+      "price": 2.756,
+      "gallons": 24.05,
+      "cost": 66.28,
+      "why": "The cheapest of 29 stations within reach. Buys enough to arrive with 25 gallons.",
+      "backup": { "name": "PWI #172", "city": "Palmer", "costs_more": 0.48 }
     }
   ],
-  "route_polyline": "q}agE`pzmQ_@^CBGF...",
-  "timing": { "outside_api_calls": 1 }
+  "map": { "page": "...", "image": "...", "geojson": "..." },
+  "timing": { "total_ms": 4, "outside_calls": [] }
 }
 ```
 
-Some fields are left out here. Problems come back as `{"error": "..."}` with a 4xx or 5xx status. A name that many towns share gets a 400 that asks for the state: `There is more than one "Springfield". Add the state, for example: Springfield, MO; Springfield, MA; Springfield, IL.`
+An error says what to change:
+
+```json
+{
+  "status": 400,
+  "code": "ambiguous_place",
+  "detail": "There are 27 towns called Springfield. Add the state.",
+  "field": "start",
+  "suggestions": ["Springfield, MO", "Springfield, MA", "Springfield, IL"]
+}
+```
 
 ## How it works
 
-1. **Find the two places** (`places.py`). About 35,800 US towns are in the repo, so `Dallas, TX` needs no outside call. Only street addresses go to OpenStreetMap's Nominatim.
-2. **Get the route** (`external.py`). One call to OSRM's free server. If it is down, a second free OSRM server is asked.
-3. **Find the stations near the road** (`matching.py`). The route is cut into one point per mile, and numpy measures every station against every point.
-4. **Choose the stops** (`optimizer.py`). It walks the route and keeps the cheapest way to be at each station with every amount of fuel from 0 to 500 miles. That covers every possible plan, so the result is the cheapest one, not a good guess.
-5. **Remember it.** Routes are cached for a day. The same trip again makes no outside call, and neither does opening its map.
+1. **Places.** 35,718 towns and 40,977 ZIP codes are in the repo, so most trips need no lookup. A street address goes to Photon, or to Nominatim if Photon is down.
+2. **Road.** One call to OSRM. If the road cuts through Canada, a second call asks for one that doesn't. If OSRM is down, Valhalla gets the question.
+3. **Stations.** numpy holds all 6,626 stations against the road and keeps the ones within 5 miles of it.
+4. **Stops.** The fuel in the tank gets the truck to a certain mile. Driving doesn't change that mile. Only buying does. So at each station there are about two amounts worth trying: a full tank, or just enough for a cheaper station ahead. [`optimizer.py`](planner/optimizer.py) tries them all and keeps the cheapest plan for each number of stops.
+5. **Reasons.** Each stop says why it was picked and where to go if it's closed.
 
-## Choices I made
+The usual shortcut is to drive to the cheapest station in range, fill up and repeat. From Seattle to Miami that takes 16 stops and $1,018.60. This planner takes 9 stops and $1,014.17.
 
-The brief leaves some things open. This is what I picked and why.
+[ARCHITECTURE.md](ARCHITECTURE.md) is a map of the code.
 
-- **Fuel at the start.** The truck leaves with 50 miles of fuel and arrives with 50 miles of fuel. So the trip pays for what it burns, and total gallons is miles divided by 10. If the first listed station is too far away for that, it leaves with enough to reach it and 100 miles more, and arrives with the same. Use `start_full=true` for a full tank at the start.
-- **Room for error.** The truck never pulls off with less than 10 miles of fuel left, and never stops for less than 5 gallons. (That last rule can add up to a gallon to a trip. It happens in about 1 of 200.)
-- **Fewer stops for a few dollars.** Each stop has to save $5 to be worth making:
+## What the brief left open
 
-  | New York to Los Angeles | Stops | Fuel |
-  |---|---|---|
-  | `stop_cost=0` | 10 | $859.36 |
-  | `stop_cost=2` | 9 | $861.02 |
-  | `stop_cost=5` (default) | 7 | $867.08 |
+- **Fuel at the start.** Half a tank, and the same again at the finish, so the trip pays for what it burns. With a full tank at the start, the first 475 miles would look free.
+- **"Optimal".** The cheapest plan, except that an extra stop has to save $10. That's about 20 minutes of a driver's time at [$28.19 an hour](https://www.bls.gov/ooh/transportation-and-material-moving/heavy-and-tractor-trailer-truck-drivers.htm). New York to Los Angeles can be done for $858.75, but it takes 14 stops. Use `stop_cost=0` if you want that one.
+- **Running low.** The truck never pulls off the road with less than 25 miles of fuel. `reserve_miles=0` drives it empty.
+- **Where the stations are.** The price list has no coordinates. Half of the stations are where the chains' own store lists put them. The rest are at their highway exit, or on their highway next to the town. `located` says which.
+- **Stations listed twice.** 568 of them, 487 with different prices, and nothing says which price is newer. I use the average.
+- **Holes in the list.** California has 8 stations, all in the far south-east. Where a trip can't work without a stop in a hole like that, the plan puts one in at the average price of the state and marks it `estimated`.
+- **Canada.** Both ends have to be in the USA, so I keep the road there too. The quickest way from Detroit to Buffalo runs through Ontario. This one goes by way of Cleveland, and a note says that it's 105 miles longer. The 620 Canadian rows of the list are left out.
+- **"A map".** You get three: a page to look around on, a picture and GeoJSON.
+- **What you save.** It's measured against a driver who ignores prices and fills up as late as the tank allows.
 
-- **Gaps in the price list.** It has 8 stations in California, all in the far south-east, and none on I-5 south of Halsey, Oregon. If the listed stations can't get the truck through, the plan adds "any truck stop near Arbuckle, CA" at the average listed price in that state. Those stops have `"listed": false`, and the `note` says so. They are used only when nothing else works.
-- **Where a station is.** The price list has no coordinates, so each station sits at the centre of its town. It counts as on the route if that is within 5 miles of the road, or 10 if 5 is not enough. The drive from the road to the pump and back counts when choosing stops, but its fuel is not in the total.
-- **Repeated prices.** 568 US stations are in the list more than once, most of them with different prices and no date. I use the average.
-- **Canada.** 620 rows are Canadian, so they are left out.
+## How fast it is
 
-## Speed
+| Trip | Miles | Stations | Stops | Fuel | Saved | Time |
+|---|---|---|---|---|---|---|
+| New York to Los Angeles | 2,795 | 376 | 7 | $878.63 | $93.98 | 51 ms |
+| Dallas to Houston | 240 | 29 | 1 | $66.28 | $6.77 | 4 ms |
+| Chicago to Denver | 1,005 | 162 | 3 | $292.01 | $25.87 | 16 ms |
+| Detroit to Buffalo | 361 | 65 | 1 | $111.41 | $28.09 | 7 ms |
+| Seattle to Miami | 3,324 | 403 | 9 | $1,014.17 | $169.48 | 72 ms |
 
-Time spent in this code, on a cached route:
-
-| Trip | Stations near the route | Time |
-|---|---|---|
-| Dallas to Houston | 33 | 1 ms |
-| Chicago to Denver | 153 | 7 ms |
-| New York to Los Angeles | 371 | 45 ms |
-| Seattle to Miami | 392 | 72 ms |
-
-The first time a trip is asked for, add one call to OSRM. The first request after a restart also reads the towns and stations into memory, about a quarter of a second.
+This is `scripts/benchmark.py` on my laptop. These five have their road in the repo, so they make no outside call. Any other trip makes one, and none when somebody asks again within a day.
 
 ## Tests
 
-```bash
-python manage.py test
-```
+`uv run pytest` takes half a minute and never goes online. The test I care about most makes 600 small random trips, works out every possible plan for each one, and checks that the planner finds the same cost.
 
-33 tests, a second or two, no internet needed. The one I care about most makes 600 small random trips, solves each one by trying every possible purchase, and checks that the optimizer finds the same cost.
+## What it doesn't do
 
-## What I'd fix next
+- OSRM's free server routes cars. It knows nothing about low bridges or weight limits.
+- The prices have no date. They're the list that came with the exercise.
+- There are no tolls and no fuel taxes by state.
+- A detour is a straight line to the pump and back, so a station across a river looks closer than it is.
 
-- **Exact station positions.** Most addresses have an exit number, which would place a station much better than the middle of its town.
-- **Truck roads.** The free OSRM server routes cars. It knows nothing about low bridges or weight limits, and near the border it can cut through Canada, like Detroit to Buffalo. A real version needs a truck profile.
-- **The border.** `lat,lng` counts as in the USA if a US town is within 60 miles, so Toronto and Tijuana get through.
-- **New prices.** `load_stations` can be run again with a new file, but the server has to be restarted to see them.
+## How I used AI
 
-## How AI was used
+Claude Code wrote most of this code. I had it read up on the problem first. The first version worked, but I wasn't happy with it, so it got a full review and a rebuild. The tests are this strict so that nobody has to take an AI's word for the total, or mine.
 
-Claude Code wrote most of this code. A second Claude agent then reviewed it from scratch and tried to break it. It found the worst bug: San Francisco to Los Angeles returned an error, because of the gap in the price list. The estimated stops come from that review.
+## Credits
 
-## Data
+Roads are from [OSRM](https://project-osrm.org) and [Valhalla](https://valhalla.github.io/valhalla/), with data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map tiles are from [OpenFreeMap](https://openfreemap.org). [data/README.md](data/README.md) says where every file comes from.
 
-Fuel prices are the file from the exercise. Town coordinates come from [US-Cities-Database](https://github.com/kelvins/US-Cities-Database) (MIT) and [GeoNames](https://www.geonames.org) (CC BY 4.0), joined by `scripts/build_us_places.py`, which also corrects six towns that sat 9 to 21 miles from where they are. Routes and map tiles are from [OSRM](https://project-osrm.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright).
+I'm Syed Hamza. [This is my driver's log](https://fuel-route-api.vercel.app/driver), and [my site](https://syedhamza.xyz) has my email.
