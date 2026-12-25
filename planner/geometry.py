@@ -77,15 +77,15 @@ class Road:
 
     points: np.ndarray  # (n, 2)
     miles: np.ndarray  # (n,) from the start
-    stored: str | None = None  # the day, for an old answer that stands in for a new one
+    source: str = ""  # who found it
 
     @classmethod
-    def from_points(cls, points: np.ndarray, length: float) -> Self:
+    def from_points(cls, points: np.ndarray, length: float, source: str = "") -> Self:
         """`length` is the routing service's own figure, so the mile marks agree with it."""
         middle = np.radians((points[1:, 0] + points[:-1, 0]) / 2)
         north, east = np.diff(points, axis=0).T * MILES_PER_DEGREE
         miles = np.concatenate(([0.0], np.hypot(north, east * np.cos(middle)).cumsum()))
-        return cls(points, miles * (length / miles[-1]) if miles[-1] else miles)
+        return cls(points, miles * (length / miles[-1]) if miles[-1] else miles, source)
 
     @property
     def length(self) -> float:

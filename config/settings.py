@@ -26,7 +26,6 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     "django.contrib.staticfiles",
     "rest_framework",
-    "drf_spectacular",
     "planner",
 ]
 
@@ -36,6 +35,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "config.middleware.open_api",
 ]
 if ON_VERCEL:  # its CDN serves the static files and compresses everything
     MIDDLEWARE.remove("whitenoise.middleware.WhiteNoiseMiddleware")
@@ -86,21 +86,22 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "EXCEPTION_HANDLER": "planner.problems.as_problem_json",
-    # The routing server is run by volunteers. Don't let one caller hammer it through this API.
+    "EXCEPTION_HANDLER": "planner.api.problems.as_problem_json",
+    "URL_FORMAT_OVERRIDE": None,
+    # For each caller. The limits that protect the free servers are in planner/clients.py.
     "DEFAULT_THROTTLE_RATES": {"trips": "60/min", "places": "300/min"},
-    "NUM_PROXIES": 1 if ON_VERCEL else None,
+    "NUM_PROXIES": 1 if ON_VERCEL else 0,  # whose word to take for the caller's address
 }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Fuel route API",
-    "DESCRIPTION": "Plans the cheapest fuel stops for a drive between two places in the USA.",
+    "DESCRIPTION": "The cheapest places to buy fuel on a drive across the lower 48 states.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "OAS_VERSION": "3.1.0",  # the first that is plain JSON Schema, so tests can check answers
     # Keep the order of urls.py and the serializers, which have the trip and its start first.
     "SORT_OPERATIONS": False,
     "SORT_OPERATION_PARAMETERS": False,
-    "SWAGGER_UI_SETTINGS": {"tryItOutEnabled": True, "defaultModelsExpandDepth": -1},
 }
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if ON_VERCEL else None
@@ -117,6 +118,10 @@ SECURE_CSP: dict[str, list[str]] = {
     "form-action": [CSP.SELF],
     "frame-ancestors": [CSP.NONE],
 }
+
+# Vercel's CDN keeps an answer for a day, and may send the old one for a week while it gets a new
+# one. A new deployment starts over.
+CDN_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
 
 USE_TZ = True
 
@@ -145,4 +150,3 @@ VALHALLA_URL = "https://valhalla1.openstreetmap.de/route"
 PHOTON_URL = "https://photon.komoot.io/api"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "fuel-route-api/1.0 (coding exercise)"
-HTTP_TIMEOUT = 10  # seconds

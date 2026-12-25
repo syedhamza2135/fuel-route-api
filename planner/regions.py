@@ -33,18 +33,31 @@ def region_at(points) -> list[str]:
 
 
 def in_the_lower_48(lat: float, lng: float) -> bool:
-    """Beach towns can have their middle just off the coast, so three pixels out still counts."""
-    if region := region_at([(lat, lng)])[0]:
-        return len(region) == 2
-    steps = CELL * np.arange(-3, 4)
-    around = [(lat + north, lng + east) for north in steps for east in steps]
-    return any(len(region) == 2 for region in region_at(around))
+    """For a point that somebody typed. Close to the shore or the border counts as inside."""
+    region = region_at([(lat, lng)])[0]
+    return len(region) == 2 or bool(_touches_a_state([(lat, lng)], reach=1 if region else 3)[0])
 
 
-def miles_outside(road: Road) -> int:
-    """How many miles of this road are in Canada or Mexico."""
-    regions = region_at(road.at(np.arange(0.5, road.length)))
-    return sum(region in ("Canada", "Mexico") for region in regions)
+def points_abroad(road: Road) -> np.ndarray:
+    """Where this road is in Canada or Mexico, one point for every mile of it.
+
+    A road along a river border can be a pixel off, so next door to a state doesn't count.
+    """
+    points = road.at(np.arange(0.5, road.length))
+    foreign = [region in ("Canada", "Mexico") for region in region_at(points)]
+    points = points[np.array(foreign, dtype=bool)]
+    return points[~_touches_a_state(points, reach=1)]
+
+
+def _touches_a_state(points, reach: int) -> np.ndarray:
+    """Whether any pixel within `reach` steps of each point is in a state."""
+    points = np.asarray(points, dtype=float).reshape(-1, 2)
+    found = np.zeros(len(points), dtype=bool)
+    for north in range(-reach, reach + 1):
+        for east in range(-reach, reach + 1):
+            regions = region_at(points + np.array([north, east]) * CELL)
+            found |= np.array([len(region) == 2 for region in regions], dtype=bool)
+    return found
 
 
 def states_along(road: Road, shortest: float = 3) -> list[tuple[str, float, float]]:

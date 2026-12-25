@@ -1,6 +1,9 @@
-"""How long a trip takes in this code, once its road is known. The README's table comes from here.
+"""What the example trips cost and how long they take. The README's table comes from here.
 
-uv run python scripts/benchmark.py
+    uv run python scripts/benchmark.py
+
+The last columns are the usual short answer to this problem: drive to the cheapest station in
+range, fill up, and repeat.
 """
 
 import os
@@ -16,28 +19,46 @@ import django
 
 django.setup()
 
-from planner.trip import Ask, plan_trip  # noqa: E402
+from django.conf import settings  # noqa: E402
+
+from planner.trip import Trip, TripRequest, plan_trip  # noqa: E402
 from planner.web.views import EXAMPLES  # noqa: E402
+
+
+def greedy(trip: Trip) -> tuple[int, float]:
+    """Stops and dollars. At the last station it buys just enough to finish."""
+    ask, mpg = trip.request, settings.MILES_PER_GALLON
+    at = ask.start_gallons * mpg - ask.reserve_miles  # the mile it can get to without buying
+    goal = trip.road.length + trip.fuel.arrives_with * mpg - ask.reserve_miles
+    pumps, stops, cost = trip.fuel.pumps, 0, 0.0
+    while at < goal:
+        in_range = [p for p in pumps if p.mile + max(p.detour - ask.reserve_miles, 0) <= at]
+        best = min(in_range, key=lambda pump: pump.price)
+        to = min(best.mile + settings.TANK_MILES - ask.reserve_miles - best.detour, goal)
+        cost += (to - at + 2 * best.detour) / mpg * best.price
+        pumps, stops, at = [p for p in pumps if p.mile > best.mile], stops + 1, to
+    return stops, cost
 
 
 def main():
     print(
-        f"{'Trip':30} {'miles':>6} {'stations':>8} {'stops':>5} {'cost':>9} {'saved':>8} {'ms':>4}"
+        f"{'Trip':24} {'miles':>5} {'stations':>8} {'stops':>5} {'cost':>9} {'saved':>7} "
+        f"{'ms':>4} {'first ms':>8} {'calls':>5}   {'greedy':>14}"
     )
     for start, finish in EXAMPLES:
-        ask = Ask(start, finish)
-        first = plan_trip(ask)  # asks the routing service, and remembers the road
+        request = TripRequest(start, finish)
+        first = plan_trip(request)
         times = []
         for _ in range(15):
             began = perf_counter()
-            trip = plan_trip(ask)
+            trip = plan_trip(request)
             times.append(1000 * (perf_counter() - began))
-        assert not trip.calls
+        stops, cost = greedy(trip)
         print(
-            f"{start.split(',')[0] + ' to ' + finish.split(',')[0]:30} {trip.road.length:6,.0f} "
-            f"{len(trip.pumps):8} {len(trip.stops):5} {trip.cost:9,.2f} {trip.saved or 0:8.2f} "
-            f"{median(times):4.0f}   first time: {first.took_ms} ms, of which "
-            f"{sum(ms for _, ms in first.calls)} waiting for {len(first.calls)} call(s)"
+            f"{start.split(',')[0] + ' to ' + finish.split(',')[0]:24} {trip.road.length:5,.0f} "
+            f"{len(trip.fuel.pumps):8} {len(trip.fuel.stops):5} {trip.fuel.cost:9,.2f} "
+            f"{trip.fuel.saved or 0:7.2f} {median(times):4.0f} {first.took_ms:8} "
+            f"{len(first.calls):5}   {stops:2} {cost:11,.2f}"
         )
 
 

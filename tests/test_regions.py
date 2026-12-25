@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from planner.geometry import Road
-from planner.regions import in_the_lower_48, miles_outside, region_at, states_along
+from planner.regions import in_the_lower_48, points_abroad, region_at, states_along
 
 PLACES = {
     "Detroit": (42.33, -83.05, "MI"),
@@ -27,9 +27,13 @@ def test_knows_which_side_of_the_border_it_is_on(name):
     assert in_the_lower_48(lat, lng) == (len(region) == 2)
 
 
-def test_a_beach_town_still_counts():
-    assert region_at([(24.5551, -81.7800)])[0] in ("FL", "")
-    assert in_the_lower_48(24.5551, -81.7800)  # Key West
+@pytest.mark.parametrize(
+    ("lat", "lng"),
+    [(24.5551, -81.7800), (49.0, -122.265), (48.6011, -93.4108), (45.1889, -67.2786)],
+    ids=["Key West", "Sumas, WA", "International Falls, MN", "Calais, ME"],
+)
+def test_towns_on_the_shore_and_the_border_count(lat, lng):
+    assert in_the_lower_48(lat, lng)
 
 
 def test_states_are_in_order_and_leave_no_gaps():
@@ -43,7 +47,15 @@ def test_states_are_in_order_and_leave_no_gaps():
         assert end == start
 
 
-def test_counts_the_miles_in_canada():
+def test_finds_the_part_in_canada():
     detroit, buffalo = (42.33, -83.05), (42.89, -78.88)
     straight = Road.from_points(np.array([detroit, buffalo]), 215)
-    assert miles_outside(straight) > 100
+    abroad = points_abroad(straight)
+    assert 100 < len(abroad) < 215
+    assert all(region_at([point]) == ["Canada"] for point in abroad)
+
+
+def test_a_road_along_a_border_river_does_not_count_as_abroad():
+    """US 11 follows the St. Lawrence, and the picture is only exact to a mile."""
+    along_the_rio_grande = np.array([(27.55, -99.49), (26.92, -99.27), (26.38, -98.86)])
+    assert len(points_abroad(Road.from_points(along_the_rio_grande, 90))) < 45
