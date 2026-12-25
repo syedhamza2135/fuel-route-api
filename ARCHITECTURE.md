@@ -28,7 +28,7 @@ Where things are, so that nobody has to search. It changes in the same commit as
 | `planner/web/` | `views.py`, `atlas.py` (the map, drawn here), `chart.py` (prices by the mile), `picture.py` (`/trip.svg`), `driver.py` (who made this). |
 | `planner/templates/planner/` | `trip.html` is the page. The smaller files are parts of it. |
 | `planner/static/planner/` | `page.js` (form and list), `map.js` (web map), `drive.js` ("Drive it"), `road.js` (shared), `docs.js`. They talk through events on the document, and the page works without them. |
-| `config/` | `settings.py` (the truck's numbers and the outside services are at the bottom), `middleware.py` (lets other sites call the API), `static.py` (file names for the CDN). |
+| `config/` | `settings.py` (the truck's numbers and the outside services are at the bottom), `middleware.py` (lets other sites call the API). |
 | `data/`, `scripts/` | The data, and the scripts that made it. `data/README.md` has the sources. |
 | `tests/` | One file for each part. `conftest.py` loads the real data and stands in for the internet. Recorded answers are in `fixtures/`. |
 

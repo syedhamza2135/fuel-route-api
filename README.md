@@ -2,9 +2,9 @@
 
 Give it a start and a finish in the lower 48 states. It finds the cheapest places to buy fuel on the way, draws the trip on a map and adds up what the fuel costs.
 
-**Live:** [the map](https://fuel-route-api.vercel.app) and [the API docs](https://fuel-route-api.vercel.app/api/docs)
+**Live:** [the map](https://syedhamza-fuel-route.vercel.app) and [the API docs](https://syedhamza-fuel-route.vercel.app/api/docs)
 
-[![New York to Los Angeles with seven fuel stops](docs/page.png)](https://fuel-route-api.vercel.app)
+[![New York to Los Angeles with seven fuel stops](docs/page.png)](https://syedhamza-fuel-route.vercel.app)
 
 It began as a coding exercise. You get 8,151 rows of fuel prices and a truck that does 500 miles on a tank, at 10 miles to the gallon. Where should it stop?
 
@@ -136,4 +136,4 @@ Claude Code wrote most of this code. I had it read up on the problem first. The 
 
 Roads are from [OSRM](https://project-osrm.org) and [Valhalla](https://valhalla.github.io/valhalla/), with data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map tiles are from [OpenFreeMap](https://openfreemap.org). [data/README.md](data/README.md) says where every file comes from.
 
-I'm Syed Hamza. [This is my driver's log](https://fuel-route-api.vercel.app/driver), and [my site](https://syedhamza.xyz) has my email.
+I'm Syed Hamza. [This is my driver's log](https://syedhamza-fuel-route.vercel.app/driver), and [my site](https://syedhamza.xyz) has my email.

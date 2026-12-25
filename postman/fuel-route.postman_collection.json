@@ -7,7 +7,7 @@
   "variable": [
     {
       "key": "base",
-      "value": "https://fuel-route-api.vercel.app",
+      "value": "https://syedhamza-fuel-route.vercel.app",
       "description": "For a copy on your own computer: http://127.0.0.1:8000"
     }
   ],
