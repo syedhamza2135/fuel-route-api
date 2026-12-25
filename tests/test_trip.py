@@ -76,6 +76,14 @@ def test_a_full_tank_gets_through_california_but_still_pays_for_the_rest(interne
     assert trip.fuel.gallons == pytest.approx(trip.road.length / 10 - 25, abs=0.06)
 
 
+def test_a_trip_that_needs_no_stop_says_why_it_has_one():
+    """Unless somebody asked for this much fuel at the finish. Then they know."""
+    ends = {"start": "Dallas, TX", "finish": "Houston, TX", "reserve_miles": 0}
+    (note,) = plan_trip(TripRequest(**ends)).notes
+    assert note.startswith("It can get there without stopping.")
+    assert plan_trip(TripRequest(**ends, finish_gallons=25)).notes == []
+
+
 def test_says_how_it_read_an_address(internet):
     internet.knows_addresses()
     internet.has_roads("dallas_houston")  # any road will do here
