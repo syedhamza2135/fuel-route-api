@@ -2,7 +2,8 @@
 {% load static humanize fuel %}
 {% block title %}{% if trip %}{{ trip.start.name }} to {{ trip.finish.name }}, ${{ trip.cost|floatformat:2|intcomma }} of fuel{% else %}Fuel route{% endif %}{% endblock %}
 {% block head %}<script src="{% static 'planner/page.js' %}" type="module"></script>
-  <script src="{% static 'planner/map.js' %}" type="module"></script>{% endblock %}
+  <script src="{% static 'planner/map.js' %}" type="module"></script>
+  <script src="{% static 'planner/drive.js' %}" type="module"></script>{% endblock %}
 
 {% block body %}
 <main class="trip" id="trip">
@@ -45,20 +46,23 @@
     <p>{{ trip.gallons|floatformat:1 }} gallons for {{ trip.road.length|floatformat:0|intcomma }} miles, with {{ trip.stops|length }} fuel stop{{ trip.stops|length|pluralize }}.
       {% if trip.saved and trip.saved >= 1 %}That is <strong>${{ trip.saved|floatformat:0|intcomma }} less</strong> than paying the average price along this road.{% endif %}</p>
     {% for note in trip.notes %}<p class="note">{{ note }}</p>{% endfor %}
-    {% if options|length > 1 %}
-    <div class="options">
-      <h2 id="how-many">How many stops?</h2>
-      <ul aria-labelledby="how-many">
-        {% for option in options %}<li><a href="{{ option.url }}"{% if option.chosen %} aria-current="true"{% endif %}><b>{{ option.stops }}</b> ${{ option.cost|floatformat:2|intcomma }}</a></li>{% endfor %}
-      </ul>
-      <p>Stopping more often finds cheaper fuel, but every stop takes time.{% if trip.ask.max_stops is None %} This plan adds a stop only if it saves ${{ trip.ask.stop_cost|floatformat }}.{% endif %}</p>
-    </div>
-    {% endif %}
   </section>
   {% endif %}
 
   <section class="stage" aria-label="Map{% if trip %} and prices{% endif %}">
     <div class="map" id="map">{% include "planner/map.svg" %}</div>
+    <div class="cab" hidden>
+      <div class="dash" data-dash hidden>
+        <p class="place" data-place></p>
+        <p class="so-far"><span>Mile <span data-mile></span></span> <b data-spent></b></p>
+        <p class="gauge"><span>E</span> <i></i> <span>F</span> <span class="left"><span data-gallons></span> gal</span></p>
+      </div>
+      <button type="button" data-drive>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M3.5 1.8v12.4L14 8z"/><path class="pause" d="M3 2h3.5v12H3zM9.5 2H13v12H9.500z"/></svg>
+        <span>Drive it</span>
+      </button>
+      <p class="sr" role="status" data-news></p>
+    </div>
     {% if chart %}{% include "planner/chart.html" %}{% endif %}
   </section>
 
@@ -96,6 +100,15 @@
    {{ stop.gallons|floatformat:1 }} gallons at ${{ stop.pump.price|floatformat:3 }} = ${{ stop.cost|floatformat:2 }}
 {% endfor %}
 Total: {{ trip.gallons|floatformat:1 }} gallons, ${{ trip.cost|floatformat:2|intcomma }}</pre>
+    {% endif %}
+    {% if options|length > 1 %}
+    <div class="options">
+      <h2 id="how-many">How many stops?</h2>
+      <p>Stopping more often finds cheaper fuel, but every stop takes time.{% if trip.ask.max_stops is None %} This plan adds a stop only if it saves ${{ trip.ask.stop_cost|floatformat }}.{% endif %}</p>
+      <ul aria-labelledby="how-many">
+        {% for option in options %}<li><a href="{{ option.url }}"{% if option.chosen %} aria-current="true"{% endif %}><b>{{ option.stops }}<span class="sr"> stops,</span></b> {% if option.chosen %}${{ option.cost|floatformat:2|intcomma }}{% elif option.saves > 0 %}−${{ option.saves|floatformat:2|intcomma }}{% else %}+${{ option.costs_more|floatformat:2|intcomma }}{% endif %}</a></li>{% endfor %}
+      </ul>
+    </div>
     {% endif %}
   </section>
   {% endif %}

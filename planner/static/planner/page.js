@@ -1,8 +1,11 @@
 // Everything in here is an extra. Without it the page is a form, some links and a list, and works.
-// The map is in map.js. The two only talk through events on the document:
-//   "trip"     a new trip is on the page
-//   "stop"     a fuel stop was picked, or null
-//   "station"  a dot on the chart is being pointed at, or null
+// The map is in map.js and the drive is in drive.js. They only talk through events on the document:
+//   "trip"         a new trip is on the page
+//   "stop"         a fuel stop was picked, or null
+//   "station"      a dot on the chart is being pointed at, or null
+//   "map"          the interactive map is ready
+//   "look-around"  somebody moved it by hand
+//   "drive"        where the truck is now and what is in the tank, or null when the drive is over
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -212,11 +215,15 @@ function show_stop(number) {
   const sign = number && $(`.service-sign[data-stop="${number}"]`, plot);
   $(".within", plot).hidden = !sign;
   $(".lit-up", plot).style.display = sign ? "" : "none";
-  if (sign) {
-    plot.style.setProperty("--from", `${sign.dataset.from}%`);
-    plot.style.setProperty("--to", `${sign.dataset.to}%`);
-  }
+  if (sign) reach_on_chart(sign.dataset.from, sign.dataset.to);
   tell("stop", number);
+}
+
+/** The band on the chart: how far the fuel in the tank goes, in percent of the trip. */
+function reach_on_chart(from, to) {
+  const chart = $(".along").style;
+  chart.setProperty("--from", `${from}%`);
+  chart.setProperty("--to", `${to}%`);
 }
 
 function set_up_stops(page) {
@@ -234,6 +241,18 @@ document.addEventListener("click", (event) => {
   const details = $(`.stops details[data-stop="${sign.dataset.stop}"]`);
   details.open = !details.open;
   if (details.open && innerWidth >= 1024) details.scrollIntoView({ block: "nearest" });
+});
+
+// --- Driving it -------------------------------------------------------------------------------
+
+document.addEventListener("drive", ({ detail: now }) => {
+  for (const mark of $$("[data-stop]")) {
+    mark.classList.toggle("on", Number(mark.dataset.stop) === now?.stop?.number);
+  }
+  if (!$(".plot")) return; // no station near this road
+  $(".now").hidden = $(".within").hidden = !now;
+  $(".lit-up").style.display = now ? "" : "none";
+  if (now) reach_on_chart(...[now.mile, now.reach].map((mile) => (100 * mile) / now.road.length));
 });
 
 // --- The rest ---------------------------------------------------------------------------------

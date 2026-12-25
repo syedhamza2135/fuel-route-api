@@ -1,5 +1,6 @@
 from urllib.parse import quote, urlencode
 
+from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -7,6 +8,7 @@ from django.urls import reverse
 from ..api.serializers import TripQuery
 from ..api.views import FOR_THE_CDN, how_long_to_keep
 from ..geometry import encode
+from ..names import STATES
 from ..problems import TripProblem
 from ..trip import Ask, Trip, plan_trip
 from .atlas import drawing
@@ -44,19 +46,7 @@ def trip_page(request):
             "options": _options(trip),
             "directions": directions(trip),
             "json_url": reverse("trip") + "?" + urlencode(trip.ask.as_query()),
-            "for_scripts": {
-                "frame": picture["corners"],
-                "route": encode(trip.road.points),
-                "ends": [
-                    [spot.name, end["side"], spot.lng, spot.lat]
-                    for spot, end in zip((trip.start, trip.finish), picture["ends"], strict=True)
-                ],
-                "stops": [
-                    [stop.number, stop.pump.station.lng, stop.pump.station.lat]
-                    for stop in trip.stops
-                ],
-                "stations": drawn["stations"] if drawn else [],
-            },
+            "for_scripts": _for_scripts(trip, picture, drawn.get("stations", [])),
         }
     response = render(
         request, "planner/trip.html", context, status=problem.status if problem else 200
@@ -98,6 +88,37 @@ def _plan(asked) -> Trip | TripProblem:
         return problem
 
 
+def _for_scripts(trip: Trip, picture: dict, stations: list) -> dict:
+    """What the map and the drive need to know. The words on the page don't depend on it."""
+    return {
+        "frame": picture["corners"],
+        "route": encode(trip.road.points),
+        "length": trip.road.length,
+        "ends": [
+            [spot.name, end["side"], spot.lng, spot.lat]
+            for spot, end in zip((trip.start, trip.finish), picture["ends"], strict=True)
+        ],
+        "states": [[STATES[code], round(start, 1)] for code, start, _ in trip.states],
+        "stations": stations,
+        "stops": [
+            {
+                "number": stop.number,
+                "at": [stop.pump.station.lng, stop.pump.station.lat],
+                "town": f"{stop.pump.station.city}, {stop.pump.station.state}",
+                "mile": round(stop.pump.mile, 2),
+                "before": round(stop.tank_before, 2),
+                "after": round(stop.tank_after, 2),
+                "cost": stop.cost,
+            }
+            for stop in trip.stops
+        ],
+        "gallons": trip.ask.start_gallons,
+        "tank": settings.TANK_MILES / settings.MILES_PER_GALLON,
+        "reserve": settings.RESERVE_MILES,
+        "mpg": settings.MILES_PER_GALLON,
+    }
+
+
 def _options(trip: Trip) -> list[dict]:
     """The best plan for each number of stops, as links that ask for exactly that one."""
     ask = trip.ask.as_query()
@@ -106,6 +127,8 @@ def _options(trip: Trip) -> list[dict]:
             "stops": plan.stops,
             "cost": plan.cost,
             "chosen": plan.stops == len(trip.stops),
+            "saves": round(trip.cost - plan.cost, 2),
+            "costs_more": round(plan.cost - trip.cost, 2),
             "url": reverse("trip-page")
             + "?"
             + urlencode(ask | {"max_stops": plan.stops, "stop_cost": 0}),

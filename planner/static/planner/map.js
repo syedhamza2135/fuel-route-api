@@ -1,6 +1,8 @@
 // The interactive map. It loads after the page and fades in over the picture that the server drew.
 // If it can't load, that picture stays.
 
+import { decode, trip } from "./road.js";
+
 const LIBRARY = "https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl";
 const CHECKSUMS = {
   js: "sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF",
@@ -23,33 +25,6 @@ function load(tag, attributes) {
 
 // --- What is on it ----------------------------------------------------------------------------
 
-function trip() {
-  const nothing = { route: "", ends: [], stops: [], stations: [] };
-  return { ...nothing, ...JSON.parse(document.getElementById("trip-data").textContent) };
-}
-
-/** Reads a polyline, Google's compact text for a line on a map, into [longitude, latitude]s. */
-function decode(text) {
-  const points = [];
-  let i = 0;
-  const step = () => {
-    let [number, shift, byte] = [0, 0, 0];
-    do {
-      byte = text.charCodeAt(i++) - 63;
-      number |= (byte & 31) << shift;
-      shift += 5;
-    } while (byte >= 32);
-    return number & 1 ? ~(number >> 1) : number >> 1;
-  };
-  let [lat, lng] = [0, 0];
-  while (i < text.length) {
-    lat += step();
-    lng += step();
-    points.push([lng / 1e5, lat / 1e5]);
-  }
-  return points;
-}
-
 const route_shape = ({ route }) => ({
   type: "Feature",
   properties: {},
@@ -57,7 +32,7 @@ const route_shape = ({ route }) => ({
 });
 
 const station_shapes = ({ stations, stops }) => {
-  const taken = new Set(stops.map(([, ...at]) => String(at))); // those have a bigger sign
+  const taken = new Set(stops.map(({ at }) => String(at))); // those have a bigger sign
   return {
     type: "FeatureCollection",
     features: stations.map(([, , price, , name, town, ...at], i) => ({
@@ -67,6 +42,21 @@ const station_shapes = ({ stations, stops }) => {
     })),
   };
 };
+
+/** Where our own signs are, so that the names of towns don't end up under them. */
+const sign_shapes = ({ ends, stops }) => ({
+  type: "FeatureCollection",
+  features: [
+    ...ends.map(([name, side, ...at]) => {
+      const [north, east] = [side.includes("north"), side.includes("east")];
+      const anchor = `${north ? "bottom" : "top"}-${east ? "right" : "left"}`;
+      return [at, { name, anchor, offset: [east ? 0.5 : -0.5, north ? -1.2 : 1.2] }];
+    }),
+    ...stops.map(({ at }) => [at, {}]),
+  ].map(([coordinates, properties]) => ({
+    type: "Feature", properties, geometry: { type: "Point", coordinates },
+  })),
+});
 
 /** The names of the start and finish are on the map already, next to their dots. */
 const other_cities = ({ ends }) => [
@@ -103,6 +93,15 @@ function style(data) {
   const label = (color, halo = land) => ({
     "text-color": color, "text-halo-color": halo, "text-halo-width": 1.4,
   });
+  // With something in the way, a name moves to the nearest free side of its place.
+  const step_aside = {
+    "text-variable-anchor": ["center", "bottom", "top", "left", "right"], "text-radial-offset": 1.5,
+  };
+  // These show nothing. They take up room, so that names keep clear of the road and the signs.
+  const room = (id, source, pixels, { layout, ...rest } = {}) => ({
+    id, source, type: "symbol", ...rest,
+    layout: { "icon-image": "blank", "icon-size": pixels, "icon-allow-overlap": true, ...layout },
+  });
 
   return {
     version: 8,
@@ -110,6 +109,7 @@ function style(data) {
     sources: {
       atlas: { type: "vector", url: `${TILES}/planet` },
       route: { type: "geojson", data: route_shape(data), lineMetrics: true },
+      signs: { type: "geojson", data: sign_shapes(data) },
       stations: { type: "geojson", data: station_shapes(data) },
     },
     layers: [
@@ -194,6 +194,7 @@ function style(data) {
         layout: {
           "text-field": ["upcase", ["get", "name"]], "text-font": ["Noto Sans Regular"],
           "text-size": by_zoom(3, 8, 6, 13), "text-letter-spacing": 0.12, "text-max-width": 7,
+          ...step_aside,
         },
         paint: { ...label(quiet), "text-opacity": 0.75 },
       }),
@@ -210,7 +211,7 @@ function style(data) {
         layout: {
           "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"],
           "text-size": by_zoom(3, 10.5, 9, 16), "symbol-sort-key": number("rank"),
-          "text-padding": 6,
+          "text-padding": 6, ...step_aside,
         },
         paint: label(ink),
       }),
@@ -223,12 +224,26 @@ function style(data) {
         },
         paint: label(ink, card),
       },
+      room("room-for-the-road", "route", 14, {
+        maxzoom: 6.5, layout: { "symbol-placement": "line", "symbol-spacing": 12 },
+      }),
+      room("room-for-signs", "signs", 32),
+      {
+        id: "room-for-names", type: "symbol", source: "signs", filter: ["has", "name"],
+        layout: {
+          "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 14,
+          "text-anchor": ["get", "anchor"], "text-padding": 6, "text-allow-overlap": true,
+          "text-offset": ["array", "number", 2, ["get", "offset"]],
+        },
+        paint: { "text-opacity": 0 },
+      },
     ],
   };
 }
 
 /** Interstate and US highway signs, drawn when the map first asks for one of that width. */
 function draw_shield(id) {
+  if (id === "blank") return map.addImage(id, new ImageData(1, 1));
   const parts = id.match(/^us-(interstate|highway)-(\d)$/);
   if (!parts) return;
   const interstate = parts[1] === "interstate";
@@ -287,38 +302,116 @@ function mark({ ends, stops }) {
       dot.append(tag);
       return place(dot, at);
     }),
-    ...stops.map(([number, ...at]) => place(sign(number), at)),
+    ...stops.map(({ number, at }) => place(sign(number), at)),
   ];
 }
 
 /** The same frame as the picture that the server drew, so that one fades into the other. */
 function whole_trip({ frame }, duration = 900) {
-  map.fitBounds(frame, { duration: still() ? 0 : duration });
+  map.fitBounds(frame, { bearing: 0, pitch: 0, duration: still() ? 0 : duration });
+}
+
+/** Shows a line only up to this share of its length. After that it is `rest`. */
+function cut(layer, share, rest = "#0000") {
+  const color = map.getPaintProperty(layer, "line-color");
+  const colors = ["step", ["line-progress"], color, Math.max(share, 1e-6), rest];
+  map.setPaintProperty(layer, "line-gradient", share < 1 ? colors : null);
 }
 
 /** The highlighter runs along the road from the start to the finish. */
 function draw_route() {
-  const yellow = map.getPaintProperty("highlighter", "line-color");
   if (still()) return;
   const began = performance.now();
   const frame = (now) => {
+    if (truck) return;
     const share = Math.min((now - began) / 1400, 1);
-    const along = 1 - (1 - share) ** 3;
-    map.setPaintProperty(
-      "highlighter",
-      "line-gradient",
-      share < 1 ? ["step", ["line-progress"], yellow, Math.max(along, 1e-6), "#ffd10000"] : null,
-    );
+    cut("highlighter", 1 - (1 - share) ** 3);
     if (share < 1) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 }
+
+// --- Driving it (the clock, the tank and the money are in drive.js) ---------------------------
+
+// From above, driving up. The camera looks at it from an angle, so it is drawn longer than it is.
+const TRUCK = `<svg viewBox="0 0 28 104" aria-hidden="true">
+  <path d="M1.500 15h25"/><rect class="hitch" x="10.500" y="24" width="7" height="10"/>
+  <rect x="3" y="31" width="22" height="71" rx="2"/>
+  <rect class="cabin" x="4" y="2" width="20" height="24" rx="5"/>
+  <rect class="glass" x="6.500" y="6" width="15" height="7" rx="2.500"/></svg>`;
+
+let truck; // the marker, while there is a drive
+let left_from; // where the camera was when the truck set off
+
+function truck_marker() {
+  const element = document.createElement("div");
+  element.className = "truck";
+  element.innerHTML = TRUCK;
+  return new maplibregl.Marker({ element, rotationAlignment: "map", pitchAlignment: "map" });
+}
+
+/** The camera flies behind the truck: so far out that any trip goes by at a pace you can follow. */
+function camera({ mile, road, speed, rolling, closer = 0 }, [lng, lat]) {
+  if (!rolling) {
+    const { lng: x, lat: y } = map.getCenter();
+    const turn = ((map.getBearing() + 540) % 360) - 180;
+    left_from = { center: [x, y], zoom: map.getZoom(), bearing: turn, pitch: map.getPitch() };
+  }
+  const level = Math.cos((lat * Math.PI) / 180);
+  const pixels_a_mile = 190 / speed;
+  const near = {
+    zoom: Math.log2((pixels_a_mile * 24901 * level) / 512) + 0.7 * closer,
+    bearing: road.heading(mile - 1.2 * speed, mile + 1.8 * speed),
+    pitch: 52,
+  };
+
+  const share = Math.min(rolling / 1.6, 1);
+  const there = share * share * (3 - 2 * share);
+  const between = (a, b) => a + (b - a) * there;
+  const zoom = between(left_from.zoom, near.zoom);
+  const turn = ((near.bearing - left_from.bearing + 540) % 360) - 180;
+  const bearing = left_from.bearing + turn * there;
+  // On the way in, the truck should slide to its place on the screen in a straight line.
+  const behind = (1 - there) / 2 ** (zoom - left_from.zoom);
+  // A bit of road ahead matters more than the road behind.
+  const ahead = (there * 0.13 * map.getContainer().clientHeight * 360) / (512 * 2 ** zoom);
+  const way = (bearing * Math.PI) / 180;
+  map.jumpTo({
+    center: [
+      lng + (left_from.center[0] - lng) * behind + Math.sin(way) * ahead,
+      lat + (left_from.center[1] - lat) * behind + Math.cos(way) * ahead * level,
+    ],
+    zoom,
+    bearing,
+    pitch: between(left_from.pitch, near.pitch),
+  });
+}
+
+document.addEventListener("drive", ({ detail: now }) => {
+  if (!map?.getLayer("route")) return;
+  if (!now) {
+    truck?.remove();
+    truck = null;
+    cut("highlighter", 1);
+    cut("route", 1);
+    return whole_trip(trip(), 1800);
+  }
+  const { mile, reach, road, speed } = now;
+  const { at, along } = road.at(mile);
+  cut("highlighter", along); // the truck draws it
+  cut("route", road.at(reach).along, "#12241e4d"); // solid as far as the fuel in the tank goes
+  truck ??= truck_marker().setLngLat(at).addTo(map);
+  truck.setLngLat(at).setRotation(road.heading(mile - 0.1 * speed, mile + 0.15 * speed));
+  if (!still()) camera(now, at);
+  else if (!now.rolling) whole_trip(trip());
+});
 
 document.addEventListener("trip", () => {
   if (!map) return;
   const data = trip();
   map.getSource("route")?.setData(route_shape(data));
   map.getSource("stations")?.setData(station_shapes(data));
+  map.getSource("signs")?.setData(sign_shapes(data));
   if (map.getLayer("cities")) map.setFilter("cities", other_cities(data));
   mark(data);
   whole_trip(data);
@@ -328,9 +421,10 @@ document.addEventListener("trip", () => {
 document.addEventListener("stop", ({ detail: number }) => {
   if (!map) return;
   const data = trip();
-  const stop = data.stops.find(([n]) => n === number);
+  const stop = data.stops.find((stop) => stop.number === number);
   if (!stop) return whole_trip(data);
-  map.flyTo({ center: stop.slice(1), zoom: 9, duration: still() ? 0 : 1200 });
+  const flat = { bearing: 0, pitch: 0 };
+  map.flyTo({ center: stop.at, zoom: 9, ...flat, duration: still() ? 0 : 1200 });
 });
 
 document.addEventListener("station", ({ detail: i }) => {
@@ -340,6 +434,7 @@ document.addEventListener("station", ({ detail: i }) => {
 function show_station_names() {
   const popup = new maplibregl.Popup({ closeButton: false, offset: 10, maxWidth: "16rem" });
   const show = ({ features: [{ properties, geometry }] }) => {
+    if (truck) return;
     const words = document.createElement("p");
     const price = document.createElement("b");
     price.textContent = `${properties.price} `;
@@ -388,6 +483,10 @@ async function start() {
     map.off("idle", show);
     container.classList.add("ready");
     container.parentElement.classList.add("live");
+    document.dispatchEvent(new CustomEvent("map"));
+  });
+  map.on("movestart", ({ originalEvent: by_hand }) => {
+    if (by_hand) document.dispatchEvent(new CustomEvent("look-around"));
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () =>
     map.setStyle(style(trip())),
