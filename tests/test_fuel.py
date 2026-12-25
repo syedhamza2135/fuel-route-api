@@ -349,6 +349,7 @@ def test_compares_with_a_driver_who_ignores_prices():
     plan = plan_fuel(road(300), price_list((100, 3.0), (220, 3.5)), truck())
     assert prices_at(plan) == [(100, 3.0)]
     assert plan.careless.stops == 1
+    assert plan.usual_price == 3.25
     assert plan.saved == pytest.approx(0.5 * plan.gallons, abs=0.01), "it waits until mile 220"
 
 

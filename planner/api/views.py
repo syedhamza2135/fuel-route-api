@@ -61,7 +61,7 @@ def plan(data) -> Trip:
 def server_timing(trip: Trip) -> str:
     """Shows up in the browser's network panel."""
     outside = sum(ms for _, ms in trip.calls)
-    calls = f'outside;desc="{len(trip.calls)} outside calls";dur={outside}'
+    calls = f'outside;desc="outside calls: {len(trip.calls)}";dur={outside}'
     return f"{calls}, plan;dur={max(trip.took_ms - outside, 0)}"
 
 

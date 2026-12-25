@@ -40,7 +40,7 @@ class FakeInternet:
     """
 
     def __init__(self):
-        self.answers, self.asked = {}, []
+        self.answers, self.asked, self.urls = {}, [], []
 
     def will_say(self, server, *answers):
         self.answers[server] = list(answers)
@@ -60,6 +60,7 @@ class FakeInternet:
         assert timeout.connect_timeout <= 2, "nobody waits long for a server that is down"
         assert timeout.read_timeout <= 4
         self.asked.append((server, fields))
+        self.urls.append(url)
         answers = self.answers[server]
         answer = answers.pop(0) if len(answers) > 1 else answers[0]
         if callable(answer):

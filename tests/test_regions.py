@@ -3,6 +3,7 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
+from planner import regions
 from planner.geometry import Road
 from planner.regions import in_the_lower_48, points_abroad, region_at, states_along
 
@@ -47,12 +48,24 @@ def test_states_are_in_order_and_leave_no_gaps():
         assert end == start
 
 
-def test_finds_the_part_in_canada():
-    detroit, buffalo = (42.33, -83.05), (42.89, -78.88)
-    straight = Road.from_points(np.array([detroit, buffalo]), 215)
-    abroad = points_abroad(straight)
-    assert 100 < len(abroad) < 215
-    assert all(region_at([point]) == ["Canada"] for point in abroad)
+def test_a_hop_over_a_river_goes_to_the_states_on_both_sides(monkeypatch):
+    visits = ["KS"] * 100 + ["MO"] * 4 + ["NE"] * 96  # one for every half a mile
+    monkeypatch.setattr(regions, "region_at", lambda points: visits)
+    road = Road.from_points(np.array([(39.0, -95.0), (40.0, -95.0)]), 100)
+    assert states_along(road) == [("KS", 0, 51), ("NE", 51, 100)]
+
+
+@pytest.mark.parametrize(
+    ("start", "finish", "miles", "country"),
+    [
+        ((42.33, -83.05), (42.89, -78.88), 215, "Canada"),  # Detroit to Buffalo
+        ((32.72, -117.16), (31.34, -110.94), 380, "Mexico"),  # San Diego to Nogales, AZ
+    ],
+)
+def test_finds_the_part_abroad(start, finish, miles, country):
+    abroad = points_abroad(Road.from_points(np.array([start, finish]), miles))
+    assert 100 < len(abroad) < miles
+    assert all(region_at([point]) == [country] for point in abroad)
 
 
 def test_a_road_along_a_border_river_does_not_count_as_abroad():

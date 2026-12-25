@@ -1,7 +1,8 @@
 """The API from the outside. Every answer is held against what the docs promise."""
 
 import json
-from urllib.parse import urlencode
+from time import sleep
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import jsonschema
 import pytest
@@ -9,7 +10,10 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from rest_framework.throttling import ScopedRateThrottle
 
-from .conftest import OSRM, PHOTON
+from planner.geometry import Road, decode
+from planner.trip import TripRequest, plan_trip
+
+from .conftest import OSRM, PHOTON, recorded
 
 pytestmark = pytest.mark.django_db
 
@@ -103,14 +107,20 @@ def test_post_gives_the_same_answer(call):
 
 
 def test_says_how_many_calls_it_made_and_how_long_they_took(call, internet):
-    internet.has_roads("dallas_houston")
+    def slowly(fields):
+        sleep(0.03)
+        return recorded("dallas_houston_osrm")
+
+    internet.will_say(OSRM, slowly)
     query = {"start": "Fort Worth, TX", "finish": "Houston, TX"}
     first, trip = call(TRIP, query)
     second, again = call(TRIP, query)
-    assert [made["server"] for made in trip["timing"]["outside_calls"]] == [OSRM]
+    (made,) = trip["timing"]["outside_calls"]
+    assert made["server"] == OSRM
+    assert 30 <= made["ms"] <= trip["timing"]["total_ms"]
+    assert f'outside;desc="outside calls: 1";dur={made["ms"]},' in first["Server-Timing"]
     assert again["timing"]["outside_calls"] == []
-    assert 'outside;desc="1 outside calls"' in first["Server-Timing"]
-    assert 'outside;desc="0 outside calls"' in second["Server-Timing"]
+    assert 'outside;desc="outside calls: 0";dur=0,' in second["Server-Timing"]
 
 
 def test_the_links_in_the_answer_work(call, client):
@@ -123,6 +133,20 @@ def test_the_links_in_the_answer_work(call, client):
     for name, kind in kinds.items():
         response = client.get(links[name])
         assert (response.status_code, response["Content-Type"]) == (200, kind)
+        assert parse_qs(urlsplit(links[name]).query) == {
+            "start": ["Dallas, TX"],
+            "finish": ["Houston, TX"],
+            "start_gallons": ["20.0"],
+            "stops": ["1"],
+        }
+
+
+def test_the_line_in_the_answer_follows_the_road(call):
+    road = plan_trip(TripRequest(**DALLAS_HOUSTON)).road
+    points = decode(call(TRIP, DALLAS_HOUSTON)[1]["route"]["polyline"])
+    off, _ = Road.from_points(points, road.length).nearest(road.points, within=1)
+    assert off.max() < 0.06, "miles"
+    assert len(points) < len(road.points)
 
 
 def test_geojson(call):

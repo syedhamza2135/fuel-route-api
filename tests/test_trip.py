@@ -2,9 +2,11 @@
 
 import subprocess
 import sys
+from statistics import mean
 
 import pytest
 
+from planner.models import Station
 from planner.problems import TripProblem
 from planner.trip import TripRequest, plan_trip
 from planner.web.views import EXAMPLES
@@ -14,14 +16,25 @@ from .conftest import OSRM
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
-def test_the_examples_never_wait_for_anyone(ends, internet):
+# What each example costs, what it saves, and the ID of every station it stops at. When a change
+# in the code or the data moves one of these, that should be on purpose.
+PLANS = (
+    (878.63, 93.98, [35, 72445, 70026, 68368, 73101, 71712, 7132]),
+    (66.28, 6.77, [63669]),
+    (292.01, 25.87, [67395, 68368, 69085]),
+    (111.41, 28.09, [71904]),
+    (1014.17, 169.48, [72343, 3464, 66804, 4700, 68368, 6307, 6180, 70429, 71988]),
+)
+
+
+@pytest.mark.parametrize(("ends", "plan"), list(zip(EXAMPLES, PLANS, strict=True)))
+def test_the_examples_never_wait_for_anyone(ends, plan, internet):
     """The front page offers these, so they have their road in the repo."""
     trip = plan_trip(TripRequest(*ends))
     assert trip.calls == internet.asked == []
     assert trip.road.source.startswith("OSRM, saved on")
-    assert trip.fuel.stops
-    assert trip.fuel.saved > 0
+    stations = [stop.pump.station.opis_id for stop in trip.fuel.stops]
+    assert (trip.fuel.cost, trip.fuel.saved, stations) == plan
 
 
 def test_a_new_trip_takes_one_call_and_the_next_one_none(internet):
@@ -47,6 +60,8 @@ def test_where_the_price_list_is_empty_it_says_it_is_guessing(internet):
     (stop,) = trip.fuel.stops
     assert (stop.pump.listed, stop.pump.station.state) == (False, "CA")
     assert "average listed price in California" in stop.why
+    in_california = Station.objects.filter(state="CA").values_list("price", flat=True)
+    assert stop.pump.price == round(mean(in_california), 3)
     assert trip.notes[0].startswith("The price list has no stations near this road")
     assert trip.fuel.estimated_cost == trip.fuel.cost
 

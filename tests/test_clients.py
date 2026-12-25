@@ -10,7 +10,7 @@ from planner import clients
 from planner.geometry import encode
 from planner.problems import TripProblem
 
-from .conftest import OSRM, VALHALLA
+from .conftest import NOMINATIM, OSRM, PHOTON, VALHALLA
 
 AUSTIN, HOUSTON, SEATTLE = (30.26715, -97.74306), (29.76328, -95.36327), (47.60621, -122.33207)
 
@@ -43,6 +43,13 @@ def test_another_router_steps_in(internet, answer):
     assert road.points[-1] == pytest.approx(HOUSTON, abs=1e-5)
 
 
+def test_asks_osrm_the_way_it_understands(internet):
+    internet.has_roads("dallas_houston")
+    clients.fetch_road(AUSTIN, SEATTLE, HOUSTON)
+    points = internet.urls[0].rsplit("/", 1)[1]
+    assert points == "-97.74306,30.26715;-122.33207,47.60621;-95.36327,29.76328", "longitude first"
+
+
 def test_asks_valhalla_the_way_it_understands(internet):
     internet.will_say(OSRM, None)
     internet.will_say(VALHALLA, VALHALLA_ROAD)
@@ -52,8 +59,9 @@ def test_asks_valhalla_the_way_it_understands(internet):
     assert json.loads(question)["locations"][0] == {"lat": 30.26715, "lon": -97.74306}
 
 
-def test_a_server_that_fails_is_left_alone_for_a_while(internet):
-    internet.will_say(OSRM, None)
+@pytest.mark.parametrize("failure", [None, (503, {})])
+def test_a_server_that_fails_is_left_alone_for_a_while(internet, failure):
+    internet.will_say(OSRM, failure)
     internet.will_say(VALHALLA, VALHALLA_ROAD)
     clients.fetch_road(AUSTIN, HOUSTON)
     clients.fetch_road(HOUSTON, AUSTIN)
@@ -66,6 +74,15 @@ def test_says_so_when_nobody_answers(internet):
     with pytest.raises(TripProblem) as caught:
         clients.fetch_road(AUSTIN, HOUSTON)
     assert (caught.value.code, caught.value.status) == ("routing_unavailable", 503)
+
+
+def test_a_lookup_that_failed_does_not_mean_there_is_no_such_place(internet):
+    internet.will_say(PHOTON, None)
+    internet.will_say(NOMINATIM, None)
+    for _ in range(2):  # by the second time an empty answer could have been remembered
+        with pytest.raises(TripProblem) as caught:
+            clients.find_address("1701 Wynkoop St, Denver")
+        assert caught.value.code == "address_lookup_unavailable"
 
 
 def test_does_not_ask_valhalla_for_a_trip_that_it_turns_down(internet):
