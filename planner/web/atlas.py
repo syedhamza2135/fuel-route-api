@@ -14,6 +14,7 @@ from ..geometry import simplify
 
 SCALE = 100  # drawing units per degree of longitude
 TOP, LEFT = 50.0, -125.0
+SMALL = {"CT", "DE", "MA", "MD", "NH", "NJ", "RI", "VT"}  # too close together on a wide map
 
 
 def project(points) -> np.ndarray:
@@ -49,11 +50,14 @@ def _outline() -> dict:
     return json.loads((settings.DATA_DIR / "outline.json").read_text())
 
 
-def drawing(trip=None, ratio: float = 1.6) -> dict:
-    """Everything planner/map.svg needs: the country, and the trip if there is one."""
+def drawing(trip=None, ratio: float = 1.6, caption: int = 0) -> dict:
+    """Everything planner/map.svg needs: the country, and the trip if there is one.
+
+    `caption` leaves that much room under the map. The map is 1,000 wide.
+    """
     outline = _outline()
     if trip is None:
-        view, route, spots, ends = (100, 50, 5750, 3400), "", [], []
+        view, route, spots, ends = (-150, 0, 6150, 3500), "", [], []
     else:
         line = project(trip.road.points)
         view = _frame(line.min(axis=0), line.max(axis=0), ratio)
@@ -73,15 +77,16 @@ def drawing(trip=None, ratio: float = 1.6) -> dict:
         ]
     left, top, width, height = view
     unit = width / 1000
+    unnamed = {"DC"} | (SMALL if width > 2500 else set())
     return {
-        "view": " ".join(f"{value:.1f}" for value in view),
+        "view": f"{left:.1f} {top:.1f} {width:.1f} {height + caption * unit:.1f}",
         "corners": corners(view),
         "land": outline["land"],
         "borders": outline["borders"],
         "labels": [
             (code, x, y)
             for code, (x, y) in outline["labels"].items()
-            if left < x < left + width and top < y < top + height and code != "DC"
+            if left < x < left + width and top < y < top + height and code not in unnamed
         ],
         "route": route,
         "ends": ends,

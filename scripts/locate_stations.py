@@ -32,6 +32,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import cache
 from itertools import combinations
+from operator import itemgetter
 from pathlib import Path
 from statistics import median
 
@@ -91,7 +92,7 @@ CENSUS_NUMBERS = dict(
     )
 )
 
-EXIT = re.compile(r"\bEXITS?\s*#?\s*(\d+)\s*-?\s*([A-F]\b)?")
+EXIT = re.compile(r"\bEX(?:ITS?)?\s*#?\s*(\d+)\s*-?\s*([A-F]\b)?")
 HIGHWAY = re.compile(r"\b([A-Z]+)?[\s-]*(\d+)(?!\d|(ST|ND|RD|TH)\b)")
 MILE_MARKERS = {"MM", "MILE", "MILEPOST", "MARKER", "POST"}
 
@@ -135,6 +136,7 @@ class Exit:
     highways: set[Highway]
     state: str
     at: Point
+    old: bool  # that was its number once. Massachusetts got new ones in 2020 and 2021.
 
 
 def main():
@@ -264,19 +266,31 @@ def by_exit(station: Station) -> Point | None:
     for number, letter in EXIT.findall(station.address):
         for exit in exits()[int(number)]:
             miles = miles_between(station.town, exit.at)
-            if miles <= 15 and exit.highways & wanted:
+            if miles > 30 or not numbers(exit.highways) & numbers(wanted):
+                continue
+            # The list says US-80 where it means I-80, so the kind of highway may differ. A truck
+            # stop can be far from the town in its address, but then the rest has to be right.
+            exact, home, far = exit.highways & wanted, exit.state == station.state, miles > 15
+            if not far or (exact and home):
                 other_letter = bool(letter) and letter != exit.letter
-                found.append((exit.state != station.state, other_letter, miles, int(number), exit))
+                doubts = (not home, not exact, far, other_letter, exit.old, miles)
+                found.append((doubts, int(number), exit))
     if not found:
         return None
-    *_, number, best = min(found, key=lambda choice: choice[:3])
+    _, number, best = min(found, key=itemgetter(0))
     # Each direction has its own ramp. Take the middle of them.
     ramps = [
         exit.at
         for exit in exits()[number]
-        if exit.highways & best.highways and miles_between(exit.at, best.at) < 1.5
+        if exit.highways & best.highways
+        and exit.old == best.old
+        and miles_between(exit.at, best.at) < 1.5
     ]
     return tuple(np.mean(ramps, axis=0).tolist())
+
+
+def numbers(highways: set[Highway]) -> set[int]:
+    return {number for _, number in highways}
 
 
 @cache
@@ -288,17 +302,19 @@ def exits() -> dict[int, list[Exit]]:
         for thing in json.loads(file.read_text(encoding="utf-8"))["elements"]:
             tags = thing.get("tags", {})
             if thing["type"] == "node":
-                points[thing["id"]] = (thing["lat"], thing["lon"]), tags.get("ref", "")
+                at = thing["lat"], thing["lon"]
+                points[thing["id"]] = at, tags.get("ref", ""), tags.get("old_ref", "")
             elif tags["highway"] != "motorway_link":
                 refs = re.findall(r"\b([A-Z]+)[\s-]*(\d+)", tags.get("ref", ""))
                 on = {(kind if kind in ("I", "US") else "SR", int(number)) for kind, number in refs}
                 for node in thing["nodes"]:
                     highways[node] |= on
-    states = region_at([at for at, _ in points.values()])
+    states = region_at([at for at, _, _ in points.values()])
     found = defaultdict(list)
-    for (node, (at, ref)), state in zip(points.items(), states, strict=True):
-        for number, letter in re.findall(r"(\d+)\s*-?\s*([A-Z])?", ref.upper()):
-            found[int(number)].append(Exit(letter, highways[node], state, at))
+    for (node, (at, *refs)), state in zip(points.items(), states, strict=True):
+        for ref, old in zip(refs, (False, True), strict=True):
+            for number, letter in re.findall(r"(\d+)\s*-?\s*([A-Z])?", ref.upper()):
+                found[int(number)].append(Exit(letter, highways[node], state, at, old))
     return found
 
 

@@ -5,6 +5,8 @@ from django.utils.html import format_html
 
 register = template.Library()
 
+EXIT = r"\bEX(?:ITS?)?\s+([0-9]+(?:\s?-?[A-Z]\b)?)"
+
 
 @register.filter
 def pump_price(dollars) -> str:
@@ -16,11 +18,11 @@ def pump_price(dollars) -> str:
 @register.filter
 def exit_number(address: str) -> str:
     """'I-44, EXIT 283 & US-69' gives '283'."""
-    match = re.search(r"\bEXITS?\s+([0-9]+(?:\s?-?[A-Z]\b)?)", address, re.I)
+    match = re.search(EXIT, address, re.I)
     return match[1].upper() if match else ""
 
 
 @register.filter
 def without_exit(address: str) -> str:
     """'I-44, EXIT 283 & US-69' gives 'I-44 & US-69'."""
-    return re.sub(r",?\s*\bEXITS?\s+[0-9]+(?:\s?-?[A-Z]\b)?", "", address, flags=re.I).strip(" ,&")
+    return re.sub(r",?\s*" + EXIT, "", address, flags=re.I).strip(" ,&")

@@ -129,7 +129,7 @@ def plan_trip(ask: Ask) -> Trip:
         pumps=listed,
         stops=stops,
         options=options,
-        notes=notes(stops, extra_miles),
+        notes=notes(stops, extra_miles, road.stored),
         calls=calls,
         took_ms=round((perf_counter() - began) * 1000),
     )
@@ -152,7 +152,7 @@ def _find(field: str, text: str) -> Spot:
 def _options(road: Road, pumps: list[Pump], truck: Truck) -> tuple[list[Pump], list[Plan]]:
     """The plans worth choosing from, and the stations they refer to."""
     if plans := _solve(road, pumps, truck):
-        return pumps, plans
+        return pumps, _at_the_pumps(plans, pumps)
 
     # The price list has a gap that one tank can't cross.
     pumps = sorted(pumps + stand_ins(road, pumps), key=lambda pump: pump.mile)
@@ -162,12 +162,8 @@ def _options(road: Road, pumps: list[Pump], truck: Truck) -> tuple[list[Pump], l
             "not_enough_fuel", "The truck can't make this trip with that much fuel.", 422
         )
     unlisted = [sum(not pumps[i].listed for i, _ in plan.buys) for plan in plans]
-    fewest = min(unlisted)
-    return pumps, [
-        Plan(plan.cost - UNLISTED_PENALTY * fewest, plan.buys)
-        for plan, count in zip(plans, unlisted, strict=True)
-        if count == fewest
-    ]
+    fewest = [plan for plan, count in zip(plans, unlisted, strict=True) if count == min(unlisted)]
+    return pumps, _at_the_pumps(fewest, pumps)
 
 
 def _solve(road: Road, pumps: list[Pump], truck: Truck) -> list[Plan]:
@@ -179,6 +175,22 @@ def _solve(road: Road, pumps: list[Pump], truck: Truck) -> list[Plan]:
         truck=truck,
         fee=[0 if pump.listed else UNLISTED_PENALTY for pump in pumps],
     )
+
+
+def _at_the_pumps(plans: list[Plan], pumps: list[Pump]) -> list[Plan]:
+    """The same plans at what the driver really pays, which is whole cents at every stop."""
+    paid: list[Plan] = []
+    for plan in plans:
+        cost = round(sum(_bill(pumps[i], bought)[1] for i, bought in plan.buys), 2)
+        if not paid or cost < paid[-1].cost:
+            paid.append(Plan(cost, plan.buys))
+    return paid
+
+
+def _bill(pump: Pump, bought: float) -> tuple[float, float]:
+    """Gallons and dollars. The fuel for driving to the pump and back is bought there too."""
+    gallons = (bought + 2 * pump.detour) / settings.MILES_PER_GALLON
+    return gallons, round(gallons * pump.price, 2)
 
 
 def _stops(plan: Plan, pumps: list[Pump], truck: Truck) -> list[Stop]:
@@ -194,7 +206,7 @@ def _stops(plan: Plan, pumps: list[Pump], truck: Truck) -> list[Stop]:
         choices = [p for p in pumps if p.listed and here < p.mile <= reach + 1e-6]
         fuel -= pump.mile - here
         here = pump.mile
-        gallons = (bought + 2 * pump.detour) / mpg
+        gallons, cost = _bill(pump, bought)
         after = pumps[plan.buys[number][0]] if number < plan.stops else None
         fills_to = here + fuel + bought - truck.reserve
         stops.append(
@@ -202,7 +214,7 @@ def _stops(plan: Plan, pumps: list[Pump], truck: Truck) -> list[Stop]:
                 number=number,
                 pump=pump,
                 gallons=gallons,
-                cost=round(gallons * pump.price, 2),
+                cost=cost,
                 tank_before=fuel / mpg,
                 tank_after=(fuel + bought) / mpg,
                 why=f"{why_here(pump, choices)} {why_this_much(pump, after, fills_to, truck)}",

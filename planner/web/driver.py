@@ -74,7 +74,7 @@ LOG = [
         what="When COVID hit, I started freelancing on Fiverr and Upwork. My rule was simple: "
         "someone is trusting me with their money, so they get everything I’ve got.",
         here="The total is somebody’s money, so the tests check it against every possible plan "
-        "on 600 random trips.",
+        "on 600 small random trips.",
     ),
     Entry(
         when="After that",

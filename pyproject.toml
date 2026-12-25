@@ -26,8 +26,14 @@ dev = [
     "ruff~=0.17.8",
 ]
 
+# For Docker. Vercel brings its own server.
+serve = ["gunicorn"]
+
 [tool.uv]
 package = false
+
+[tool.vercel.scripts]
+build = "python manage.py load_data"
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
@@ -46,7 +52,7 @@ allowed-confusables = ["’"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S311"]
 "planner/migrations/**" = ["E501"]
-"scripts/**" = ["S310", "SIM905"]
+"scripts/**" = ["S101", "S310", "SIM905"]
 
 [tool.mypy]
 plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]

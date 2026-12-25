@@ -72,6 +72,15 @@ def test_the_map_picture_is_a_proper_svg(client, internet):
     assert {"1", "2", "3", "IA", "NE"} <= set(texts)
 
 
+def test_the_caption_does_not_cover_the_road(client, internet):
+    internet.has_roads("dallas_houston")  # north to south, so it reaches the bottom of the map
+    root = ElementTree.fromstring(client.get("/trip.svg", DALLAS_HOUSTON).content)  # noqa: S314
+    road = root.find(".//*[@class='route line']").get("d")
+    caption = root.find(".//*[@class='foot']").get("transform")
+    lowest = max(float(point.split()[1]) for point in road.strip("M").split("L"))
+    assert lowest < float(caption.split()[1].rstrip(")"))
+
+
 def test_the_driver_page_and_the_api_tell_the_same_story(client):
     html = client.get("/driver").content.decode()
     driver = client.get("/api/v1/driver").json()

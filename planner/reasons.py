@@ -46,7 +46,7 @@ def why_this_much(pump: Pump, after: Pump | None, reach: float, truck: Truck) ->
     return f"Fills up to get as far as {after.station.city}."
 
 
-def notes(stops, extra_miles: float) -> list[str]:
+def notes(stops, extra_miles: float, road_from: str | None) -> list[str]:
     """What the caller should know about this trip before trusting the numbers."""
     found = []
     if estimates := sum(not stop.pump.listed for stop in stops):
@@ -59,6 +59,10 @@ def notes(stops, extra_miles: float) -> list[str]:
         found.append(
             "The quickest road goes through Canada. This one stays in the USA, and is "
             f"{extra_miles:.0f} miles longer."
+        )
+    if road_from:
+        found.append(
+            f"The routing service is not answering. This is the road it gave on {road_from}."
         )
     return found
 

@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.utils.csp import CSP
 from django.views.decorators.csp import csp_override
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiExample, OpenApiParameter, extend_schema
 from drf_spectacular.views import SpectacularSwaggerView
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -26,11 +26,25 @@ from .serializers import (
 
 # The CDN keeps an answer for a day, and may send the old one for a week while it gets a new one.
 FOR_THE_CDN = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
+FOR_A_MINUTE = "public, max-age=0, s-maxage=60"
 CREDITS = (
     "Routes by OSRM from OpenStreetMap data, © OpenStreetMap contributors (ODbL), "
     "https://www.openstreetmap.org/copyright"
 )
 PROBLEMS = dict.fromkeys((400, 422, 429, 503), ProblemSerializer)
+# The docs page fills these in, so that its Execute button works right away.
+EXAMPLES = [
+    OpenApiExample("A town", "Dallas, TX", parameter_only=("start", "query")),
+    OpenApiExample("A ZIP code", "60601", parameter_only=("start", "query")),
+    OpenApiExample("A point", "41.8781,-87.6298", parameter_only=("start", "query")),
+    OpenApiExample("A town", "Houston, TX", parameter_only=("finish", "query")),
+    OpenApiExample("An address", "1701 Wynkoop St, Denver", parameter_only=("finish", "query")),
+]
+IN_JSON = OpenApiExample(
+    "New York to Los Angeles",
+    {"start": "New York, NY", "finish": "Los Angeles, CA", "stop_cost": 0},
+    request_only=True,
+)
 
 
 class TripView(APIView):
@@ -39,25 +53,41 @@ class TripView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "trips"
 
-    @extend_schema(parameters=[TripQuery], responses={200: TripSerializer, **PROBLEMS})
+    @extend_schema(
+        tags=["Trips"],
+        summary="Plan a trip",
+        parameters=[TripQuery],
+        responses={200: TripSerializer, **PROBLEMS},
+        examples=EXAMPLES,
+    )
     def get(self, request):
-        response = self.plan(request, request.query_params)
-        response["Cache-Control"] = FOR_THE_CDN
+        response, trip = self.plan(request, request.query_params)
+        response["Cache-Control"] = how_long_to_keep(trip)
         return response
 
-    @extend_schema(request=TripQuery, responses={200: TripSerializer, **PROBLEMS})
+    @extend_schema(
+        tags=["Trips"],
+        summary="Plan a trip, asked for in JSON",
+        request=TripQuery,
+        responses={200: TripSerializer, **PROBLEMS},
+        examples=[IN_JSON],
+    )
     def post(self, request):
         """The same, for callers who would rather send JSON."""
-        return self.plan(request, request.data)
+        response, _ = self.plan(request, request.data)
+        return response
 
-    def plan(self, request, data):
+    def plan(self, request, data) -> tuple[Response, Trip]:
         query = TripQuery(data=data)
         query.is_valid(raise_exception=True)
         trip = plan_trip(Ask(**query.validated_data))
-        return Response(
-            TripSerializer(as_answer(trip, request)).data,
-            headers={"Server-Timing": server_timing(trip)},
-        )
+        answer = TripSerializer(as_answer(trip, request)).data
+        return Response(answer, headers={"Server-Timing": server_timing(trip)}), trip
+
+
+def how_long_to_keep(trip: Trip) -> str:
+    """An old road only stands in until the routing service answers again."""
+    return FOR_A_MINUTE if trip.road.stored else FOR_THE_CDN
 
 
 def as_answer(trip: Trip, request) -> dict:
@@ -109,7 +139,20 @@ class PlacesView(APIView):
     throttle_scope = "places"
 
     @extend_schema(
-        parameters=[OpenApiParameter("q", str, required=True, description="`dal` or `dallas, t`")],
+        tags=["Places"],
+        summary="Finish a town's name",
+        parameters=[
+            OpenApiParameter(
+                "q",
+                str,
+                required=True,
+                description="What has been typed so far",
+                examples=[
+                    OpenApiExample("dal", "dal"),
+                    OpenApiExample("springfield, m", "springfield, m"),
+                ],
+            )
+        ],
         responses=PlaceSerializer(many=True),
     )
     def get(self, request):
@@ -120,7 +163,7 @@ class PlacesView(APIView):
 class DriverView(APIView):
     """Who made this."""
 
-    @extend_schema(responses=DriverSerializer)
+    @extend_schema(tags=["The driver"], summary="Who made this", responses=DriverSerializer)
     def get(self, request):
         return Response(as_json(), headers={"Cache-Control": FOR_THE_CDN})
 

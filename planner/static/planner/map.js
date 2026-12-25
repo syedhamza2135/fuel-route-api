@@ -96,6 +96,7 @@ function style(data) {
   const [motorway, road] = night ? ["#5d7389", "#3c4d47"] : ["#8fa9c4", "#ffffff"];
   const by_zoom = (...stops) => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
   const of_class = (...names) => ["in", ["get", "class"], ["literal", names]];
+  const number = (name) => ["coalesce", ["get", name], 99]; // not every feature has every one
   const atlas = (id, type, layer, rest) => ({
     id, type, source: "atlas", "source-layer": layer, ...rest,
   });
@@ -122,7 +123,7 @@ function style(data) {
         paint: { "line-color": water, "line-width": by_zoom(7, 0.6, 14, 4) },
       }),
       atlas("borders", "line", "boundary", {
-        filter: ["all", ["<=", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]],
+        filter: ["all", ["<=", number("admin_level"), 4], ["!=", ["get", "maritime"], 1]],
         paint: {
           "line-color": border,
           "line-width": ["match", ["get", "admin_level"], 2, 2, 1],
@@ -171,7 +172,7 @@ function style(data) {
         minzoom: 5,
         filter: ["all",
           ["in", ["get", "network"], ["literal", ["us-interstate", "us-highway"]]],
-          ["<=", ["get", "ref_length"], 3],
+          ["<=", number("ref_length"), 3],
         ],
         layout: {
           "symbol-placement": ["step", ["zoom"], "point", 7, "line"],
@@ -200,7 +201,7 @@ function style(data) {
         minzoom: 7, filter: of_class("town", "village"),
         layout: {
           "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"],
-          "text-size": by_zoom(7, 10, 12, 14), "symbol-sort-key": ["get", "rank"],
+          "text-size": by_zoom(7, 10, 12, 14), "symbol-sort-key": number("rank"),
         },
         paint: label(quiet),
       }),
@@ -208,7 +209,7 @@ function style(data) {
         filter: other_cities(data),
         layout: {
           "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"],
-          "text-size": by_zoom(3, 10.5, 9, 16), "symbol-sort-key": ["get", "rank"],
+          "text-size": by_zoom(3, 10.5, 9, 16), "symbol-sort-key": number("rank"),
           "text-padding": 6,
         },
         paint: label(ink),
@@ -380,8 +381,11 @@ async function start() {
   map.on("styleimagemissing", ({ id }) => draw_shield(id));
   mark(data);
   show_station_names();
-  map.once("idle", () => {
-    if (!map.isSourceLoaded("atlas")) return;
+  map.on("idle", function show() {
+    // Without tiles this would be an empty sheet of paper, so then the drawn map stays.
+    const layers = ["borders", "water", "motorways", "cities"];
+    if (!map.queryRenderedFeatures({ layers }).length) return;
+    map.off("idle", show);
     container.classList.add("ready");
     container.parentElement.classList.add("live");
   });

@@ -1,8 +1,14 @@
 FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+ENV UV_COMPILE_BYTECODE=1 PATH="/app/.venv/bin:$PATH"
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --group serve
 COPY . .
-RUN python manage.py migrate && python manage.py load_stations
+RUN python manage.py load_data
+
+RUN useradd --no-create-home driver
+USER driver
 EXPOSE 8000
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["gunicorn", "config.wsgi", "--bind=0.0.0.0:8000", "--workers=2", "--threads=4"]

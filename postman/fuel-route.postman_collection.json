@@ -1,58 +1,135 @@
 {
   "info": {
     "name": "Fuel route API",
+    "description": "The cheapest fuel stops for a drive between two places in the USA.\n\nSend a trip, then open the **Visualize** tab to see it on a map. The first one is the one to start with.\n\n`base` is the live version. To use a copy on your own computer, change it to `http://127.0.0.1:8000`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "base",
-      "value": "http://127.0.0.1:8000"
+      "value": "http://127.0.0.1:8000",
+      "description": "http://127.0.0.1:8000 for a copy on your own computer"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs after every request. Trips get a few checks, and a picture in the Visualize tab.",
+          "const trip = pm.response.code === 200 && pm.response.json();",
+          "",
+          "if (trip.stops) {",
+          "  pm.test(\"The stops add up to the total\", () => {",
+          "    const sum = trip.stops.reduce((total, stop) => total + stop.cost, 0);",
+          "    pm.expect(sum).to.be.closeTo(trip.total_fuel_cost, 0.005);",
+          "  });",
+          "  pm.test(\"The tank never holds more than 500 miles, or less than 25\", () => {",
+          "    trip.stops.forEach((stop) => {",
+          "      pm.expect(stop.tank_after).to.be.at.most(50);",
+          "      pm.expect(stop.tank_before).to.be.at.least(2.5);",
+          "    });",
+          "  });",
+          "  pm.test(\"One call to the routing API, or two to stay out of Canada\", () => {",
+          "    const calls = trip.timing.outside_calls.filter((call) => call.server.includes(\"osrm\"));",
+          "    pm.expect(calls.length).to.be.at.most(2);",
+          "  });",
+          "  pm.sendRequest(trip.map.image, (error, image) => draw(trip, error ? \"\" : image.text()));",
+          "}",
+          "",
+          "function draw(trip, map) {",
+          "  const dollars = (amount) => amount.toFixed(2);",
+          "  const calls = trip.timing.outside_calls;",
+          "  const waited = calls.reduce((total, call) => total + call.ms, 0);",
+          "  pm.visualizer.set(page, {",
+          "    from: trip.start.name,",
+          "    to: trip.finish.name,",
+          "    total: dollars(trip.total_fuel_cost),",
+          "    saved: trip.saved > 0 ? dollars(trip.saved) : null,",
+          "    miles: trip.distance_miles.toLocaleString(\"en-US\"),",
+          "    gallons: trip.total_gallons.toFixed(1),",
+          "    timing: calls.length",
+          "      ? `Planned in ${trip.timing.total_ms} ms. ${waited} of them went on ` +",
+          "        `${calls.length} outside call${calls.length > 1 ? \"s\" : \"\"}.`",
+          "      : `Planned in ${trip.timing.total_ms} ms, with no outside call. The road was in the cache.`,",
+          "    notes: trip.notes,",
+          "    stops: trip.stops.map((stop) => ({",
+          "      ...stop,",
+          "      mile: Math.round(stop.mile).toLocaleString(\"en-US\"),",
+          "      price: stop.price.toFixed(3),",
+          "      gallons: stop.gallons.toFixed(1),",
+          "      cost: dollars(stop.cost),",
+          "    })),",
+          "    options: trip.options.length > 1 && trip.options.map((option) => ({",
+          "      stops: option.stops,",
+          "      cost: dollars(option.total_fuel_cost),",
+          "      chosen: option.stops === trip.stops.length,",
+          "    })),",
+          "    map,",
+          "  });",
+          "}",
+          "",
+          "const page = `",
+          "<style>",
+          "  body { margin: 0; color: #12241e; background: #f5f7f4; font: 15px/1.45 Overpass, \"Segoe UI\", system-ui, sans-serif }",
+          "  main { max-width: 1000px; margin: auto; padding: 22px }",
+          "  h1 { margin: 0; font-size: 18px }",
+          "  .total { margin: 2px 0; font-size: 52px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em }",
+          "  p { margin: 4px 0 } .quiet { color: #53645d }",
+          "  .note { margin: 10px 0; padding: 10px 14px; background: #fff3c4; border-radius: 8px }",
+          "  svg { display: block; width: 100%; height: auto; margin: 16px 0; border-radius: 10px }",
+          "  ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; padding: 0; list-style: none }",
+          "  ul li { padding: 6px 12px; background: #fff; border: 1px solid #d6ddd6; border-radius: 8px }",
+          "  ul .true { background: #ffd100; border-color: #ffd100 }",
+          "  table { width: 100%; border-collapse: collapse } th { text-align: left; font-weight: 600 }",
+          "  td, th { padding: 10px 8px; border-top: 1px solid #d6ddd6; vertical-align: top } tr > :nth-child(n+3) { text-align: right; white-space: nowrap }",
+          "  .sign { display: inline-block; width: 26px; color: #fff; background: #0b4ea2; border-radius: 6px; font-weight: 800; line-height: 26px; text-align: center }",
+          "</style>",
+          "<main>",
+          "  <h1>{{from}} to {{to}}</h1>",
+          "  <div class=\"total\">\\${{total}}</div>",
+          "  <p>{{gallons}} gallons for {{miles}} miles.{{#if saved}} That is <b>\\${{saved}} less</b> than paying the average price along this road.{{/if}}</p>",
+          "  <p class=\"quiet\">{{timing}}</p>",
+          "  {{#each notes}}<p class=\"note\">{{this}}</p>{{/each}}",
+          "  {{{map}}}",
+          "  {{#if options}}<ul>{{#each options}}<li class=\"{{chosen}}\"><b>{{stops}} stops</b> \\${{cost}}</li>{{/each}}</ul>{{/if}}",
+          "  <table>",
+          "    <tr><th></th><th>Where, and why</th><th>Mile</th><th>Price</th><th>Gallons</th><th>Cost</th></tr>",
+          "    {{#each stops}}<tr><td><span class=\"sign\">{{number}}</span></td><td><b>{{city}}, {{state}}</b><br>{{why}}<br><span class=\"quiet\">{{name}}{{#if listed}}, {{address}}{{/if}}</span></td><td>{{mile}}</td><td>\\${{price}}</td><td>{{gallons}}</td><td><b>\\${{cost}}</b></td></tr>{{/each}}",
+          "  </table>",
+          "</main>`;"
+        ]
+      }
     }
   ],
   "item": [
     {
-      "name": "1. Dallas to Houston (one stop)",
+      "name": "1. New York to Los Angeles",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"7 stops, coast to coast\", () => pm.expect(pm.response.json().stops).to.have.lengthOf(7));"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/api/trip/?start=Dallas, TX&finish=Houston, TX",
+          "raw": "{{base}}/api/v1/trip?start=New York, NY&finish=Los Angeles, CA",
           "host": [
             "{{base}}"
           ],
           "path": [
             "api",
-            "trip",
-            ""
-          ],
-          "query": [
-            {
-              "key": "start",
-              "value": "Dallas, TX"
-            },
-            {
-              "key": "finish",
-              "value": "Houston, TX"
-            }
-          ]
-        },
-        "description": ""
-      }
-    },
-    {
-      "name": "2. New York to Los Angeles",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{base}}/api/trip/?start=New York, NY&finish=Los Angeles, CA",
-          "host": [
-            "{{base}}"
-          ],
-          "path": [
-            "api",
-            "trip",
-            ""
+            "v1",
+            "trip"
           ],
           "query": [
             {
@@ -65,23 +142,38 @@
             }
           ]
         },
-        "description": "Send it twice. The second time makes no outside call."
+        "description": "The main one. Open the Visualize tab for the map.\n\nSend it twice. The second time there is no outside call at all."
       }
     },
     {
-      "name": "3. New York to Los Angeles, cheapest at any number of stops",
+      "name": "2. The same trip, as cheap as it gets",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"It picks the cheapest option\", () => {",
+              "  const { options, total_fuel_cost } = pm.response.json();",
+              "  pm.expect(total_fuel_cost).to.equal(options.at(-1).total_fuel_cost);",
+              "});"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/api/trip/?start=New York, NY&finish=Los Angeles, CA&stop_cost=0",
+          "raw": "{{base}}/api/v1/trip?start=New York, NY&finish=Los Angeles, CA&stop_cost=0",
           "host": [
             "{{base}}"
           ],
           "path": [
             "api",
-            "trip",
-            ""
+            "v1",
+            "trip"
           ],
           "query": [
             {
@@ -98,73 +190,195 @@
             }
           ]
         },
-        "description": ""
+        "description": "`stop_cost=0` means time is free, so it stops for every saving, however small. The default is $10, about 20 minutes of a driver's pay."
       }
     },
     {
-      "name": "4. Chicago to Denver, starting with a full tank",
+      "name": "3. Detroit to Buffalo, without crossing Canada",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"It says so\", () => pm.expect(pm.response.json().notes[0]).to.include(\"Canada\"));"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/api/trip/?start=Chicago, IL&finish=Denver, CO&start_full=true",
+          "raw": "{{base}}/api/v1/trip?start=Detroit, MI&finish=Buffalo, NY",
           "host": [
             "{{base}}"
           ],
           "path": [
             "api",
-            "trip",
-            ""
+            "v1",
+            "trip"
           ],
           "query": [
             {
               "key": "start",
-              "value": "Chicago, IL"
+              "value": "Detroit, MI"
+            },
+            {
+              "key": "finish",
+              "value": "Buffalo, NY"
+            }
+          ]
+        },
+        "description": "The quickest road goes through Ontario. The brief says within the USA, so this asks once more, by way of Cleveland. The note says how much longer that is."
+      }
+    },
+    {
+      "name": "4. San Francisco to Los Angeles, where the list has no prices",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"The estimated stop is marked\", () => pm.expect(pm.response.json().stops[0].listed).to.equal(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/v1/trip?start=San Francisco, CA&finish=Los Angeles, CA",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "trip"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "San Francisco, CA"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles, CA"
+            }
+          ]
+        },
+        "description": "The price list has 8 stations in California, all in the far south-east. The plan still works. It puts in an estimated stop, marks it `listed: false`, and says so in the notes."
+      }
+    },
+    {
+      "name": "5. Dallas to Denver, leaving full and arriving low",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"One stop is enough\", () => pm.expect(pm.response.json().stops).to.have.lengthOf(1));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/v1/trip?start=Dallas, TX&finish=Denver, CO&start_gallons=50&finish_gallons=5",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "trip"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Dallas, TX"
             },
             {
               "key": "finish",
               "value": "Denver, CO"
             },
             {
-              "key": "start_full",
-              "value": "true"
+              "key": "start_gallons",
+              "value": "50"
+            },
+            {
+              "key": "finish_gallons",
+              "value": "5"
             }
           ]
         },
-        "description": ""
+        "description": "Both ends of the tank can be set. The default is half a tank at each end, so the trip pays for exactly what it burns."
       }
     },
     {
-      "name": "5. San Francisco to Los Angeles (gap in the price list)",
+      "name": "6. From a street address",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"It found the building\", () => pm.expect(pm.response.json().start.name).to.include(\"Wynkoop\"));"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/api/trip/?start=San Francisco&finish=Los Angeles",
+          "raw": "{{base}}/api/v1/trip?start=1701 Wynkoop St, Denver&finish=Salt Lake City, UT",
           "host": [
             "{{base}}"
           ],
           "path": [
             "api",
-            "trip",
-            ""
+            "v1",
+            "trip"
           ],
           "query": [
             {
               "key": "start",
-              "value": "San Francisco"
+              "value": "1701 Wynkoop St, Denver"
             },
             {
               "key": "finish",
-              "value": "Los Angeles"
+              "value": "Salt Lake City, UT"
             }
           ]
         },
-        "description": "The list has no stations on this route, so the stop is an estimate with listed=false."
+        "description": "Towns, ZIP codes and coordinates are looked up in our own data. A street address needs one call to a free geocoder."
       }
     },
     {
-      "name": "6. POST with JSON",
+      "name": "7. A ZIP code and a point, asked for in JSON",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Chicago to Omaha\", () => pm.expect(pm.response.json().start.name).to.include(\"60601\"));"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "POST",
         "header": [
@@ -173,67 +387,57 @@
             "value": "application/json"
           }
         ],
-        "url": {
-          "raw": "{{base}}/api/trip/",
-          "host": [
-            "{{base}}"
-          ],
-          "path": [
-            "api",
-            "trip",
-            ""
-          ]
-        },
-        "description": "",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"start\": \"Seattle, WA\",\n  \"finish\": \"Miami, FL\"\n}"
-        }
-      }
-    },
-    {
-      "name": "7. Street address and coordinates",
-      "request": {
-        "method": "GET",
-        "header": [],
+          "raw": "{\n  \"start\": \"60601\",\n  \"finish\": \"41.2565,-95.9345\",\n  \"max_stops\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
         "url": {
-          "raw": "{{base}}/api/trip/?start=1600 Pennsylvania Ave NW, Washington, DC&finish=41.8781,-87.6298",
+          "raw": "{{base}}/api/v1/trip",
           "host": [
             "{{base}}"
           ],
           "path": [
             "api",
-            "trip",
-            ""
-          ],
-          "query": [
-            {
-              "key": "start",
-              "value": "1600 Pennsylvania Ave NW, Washington, DC"
-            },
-            {
-              "key": "finish",
-              "value": "41.8781,-87.6298"
-            }
+            "v1",
+            "trip"
           ]
         },
-        "description": ""
+        "description": "The same endpoint takes a POST with the same fields."
       }
     },
     {
-      "name": "8. Town without a state",
+      "name": "8. Springfield. Which one?",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400, with suggestions\", () => {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().suggestions).to.include(\"Springfield, IL\");",
+              "});"
+            ]
+          }
+        }
+      ],
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base}}/api/trip/?start=Springfield&finish=Dallas, TX",
+          "raw": "{{base}}/api/v1/trip?start=Springfield&finish=Denver, CO",
           "host": [
             "{{base}}"
           ],
           "path": [
             "api",
-            "trip",
-            ""
+            "v1",
+            "trip"
           ],
           "query": [
             {
@@ -242,11 +446,121 @@
             },
             {
               "key": "finish",
-              "value": "Dallas, TX"
+              "value": "Denver, CO"
             }
           ]
         },
-        "description": ""
+        "description": "Many towns share this name. It asks, and offers the biggest ones."
+      }
+    },
+    {
+      "name": "9. Toronto is not in the USA",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400, and it says why\", () => {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().code).to.equal(\"outside_the_usa\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/v1/trip?start=43.65,-79.38&finish=New York, NY",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "trip"
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "43.65,-79.38"
+            },
+            {
+              "key": "finish",
+              "value": "New York, NY"
+            }
+          ]
+        },
+        "description": "Errors follow RFC 9457. `code` is for programs and `detail` is for people."
+      }
+    },
+    {
+      "name": "10. Finish a town's name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Biggest first\", () => pm.expect(pm.response.json()[0].name).to.equal(\"Dallas, TX\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/v1/places?q=dal",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "places"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "dal"
+            }
+          ]
+        },
+        "description": "What the search box on the page uses."
+      }
+    },
+    {
+      "name": "11. Who made this",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base}}/api/v1/driver",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "driver"
+          ]
+        },
+        "description": "Every truck has a driver."
       }
     }
   ]

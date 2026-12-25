@@ -153,6 +153,7 @@
   }
 
   .top nav a {
+    padding-block: 0.3rem;
     color: var(--quiet);
   }
 
@@ -459,8 +460,9 @@
     font-size: 3.75rem;
     font-weight: 800;
     line-height: 1;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.02em;
     font-variant-numeric: proportional-nums;
+    font-kerning: none; /* it tucks the decimal point under a 7 */
   }
 
   .note {
@@ -699,11 +701,13 @@
   .map > .live {
     position: absolute !important;
     inset: 0;
+    visibility: hidden;
     opacity: 0;
     transition: opacity 0.4s;
   }
 
   .map > .live.ready {
+    visibility: visible;
     opacity: 1;
   }
 
@@ -719,7 +723,7 @@
 
   .end-of-road span {
     position: absolute;
-    bottom: calc(100% + 0.35rem);
+    bottom: calc(100% + 0.8rem); /* clear of a fuel stop right next to it */
     left: -0.75rem;
     padding: 0.2rem 0.5rem 0.1rem;
     font-size: 0.875rem;
@@ -732,7 +736,7 @@
   }
 
   .end-of-road.south span {
-    top: calc(100% + 0.35rem);
+    top: calc(100% + 0.8rem);
     bottom: auto;
   }
 
@@ -1049,6 +1053,10 @@
     background: var(--service);
     border: 0;
     border-radius: 0.4rem;
+  }
+
+  .tools a {
+    padding-block: 0.3rem;
   }
 
   .tools button:hover {
@@ -1381,6 +1389,7 @@
   @media print {
     :root {
       color-scheme: light;
+      --page: #fff;
     }
 
     .top,
@@ -1406,6 +1415,15 @@
 
     .map {
       height: 10cm;
+    }
+
+    .route.marker,
+    .atlas .stop {
+      animation: none;
+    }
+
+    .stops h2 {
+      break-after: avoid;
     }
 
     .stops li {
@@ -1437,7 +1455,7 @@
   }
 }
 
-.map .maplibregl-ctrl-attrib {
+.map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   color: var(--quiet);
   font: 500 0.75rem/1.4 Overpass, system-ui, sans-serif;
   background: color-mix(in oklab, var(--card) 85%, transparent);

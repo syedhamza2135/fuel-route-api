@@ -3,7 +3,7 @@
 Nothing here knows about Django, fuel or the internet. Points are always (latitude, longitude).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 import numpy as np
@@ -77,6 +77,7 @@ class Road:
 
     points: np.ndarray  # (n, 2)
     miles: np.ndarray  # (n,) from the start
+    stored: str | None = None  # the day, for an old answer that stands in for a new one
 
     @classmethod
     def from_points(cls, points: np.ndarray, length: float) -> Self:
@@ -93,7 +94,7 @@ class Road:
     def simplified(self, tolerance: float) -> Self:
         """The same road with far fewer points. Those that stay keep their exact mile."""
         keep = simplify(self.points, tolerance)
-        return type(self)(self.points[keep], self.miles[keep])
+        return replace(self, points=self.points[keep], miles=self.miles[keep])
 
     def at(self, miles) -> np.ndarray:
         """Where the truck is after this many miles."""

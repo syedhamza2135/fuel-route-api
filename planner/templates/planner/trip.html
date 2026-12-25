@@ -86,7 +86,7 @@
     {% if trip.stops %}
     <p class="tools">
       <button type="button" data-copy hidden>Copy for the driver</button>
-      <a href="{{ directions }}">Open in Google Maps</a>
+      <a href="{{ directions }}">Open in Google Maps</a>{% if trip.stops|length > 9 %} (it takes the first 9 stops){% endif %}
       <a href="{{ json_url }}">The same trip as JSON</a>
     </p>
     <pre class="for-the-driver" data-copy-text hidden>{{ trip.start.name }} to {{ trip.finish.name }}, {{ trip.road.length|floatformat:0|intcomma }} miles

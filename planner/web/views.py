@@ -5,7 +5,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from ..api.serializers import TripQuery
-from ..api.views import FOR_THE_CDN
+from ..api.views import FOR_THE_CDN, how_long_to_keep
 from ..geometry import encode
 from ..problems import TripProblem
 from ..trip import Ask, Trip, plan_trip
@@ -25,7 +25,8 @@ EXAMPLES = [
 def trip_page(request):
     """A trip on a map. It opens on an example, so there is something to look at right away."""
     asked = request.GET if request.GET else dict(zip(("start", "finish"), EXAMPLES[0], strict=True))
-    trip, problem = _plan(asked)
+    found = _plan(asked)
+    trip, problem = (found, None) if isinstance(found, Trip) else (None, found)
     context = {
         "asked": asked,
         "trip": trip,
@@ -61,18 +62,18 @@ def trip_page(request):
         request, "planner/trip.html", context, status=problem.status if problem else 200
     )
     if trip:
-        response["Cache-Control"] = FOR_THE_CDN
+        response["Cache-Control"] = how_long_to_keep(trip)
     return response
 
 
 def trip_image(request):
     """The same map as a picture, drawn here from state lines and the route."""
-    trip, problem = _plan(request.GET)
-    if problem:
-        return HttpResponse(problem.detail, status=problem.status, content_type="text/plain")
-    context = {"trip": trip, "map": drawing(trip), "alone": True}
+    trip = _plan(request.GET)
+    if isinstance(trip, TripProblem):
+        return HttpResponse(trip.detail, status=trip.status, content_type="text/plain")
+    context = {"trip": trip, "map": drawing(trip, caption=58), "alone": True}
     response = render(request, "planner/map.svg", context, content_type="image/svg+xml")
-    response["Cache-Control"] = FOR_THE_CDN
+    response["Cache-Control"] = how_long_to_keep(trip)
     return response
 
 
@@ -83,18 +84,18 @@ def driver_page(request):
     return response
 
 
-def _plan(asked) -> tuple[Trip | None, TripProblem | None]:
+def _plan(asked) -> Trip | TripProblem:
     # An empty box in the form means "the default", not "nothing".
     query = TripQuery(data={name: value for name, value in asked.items() if value != ""})
     if not query.is_valid():
         name, messages = next(iter(query.errors.items()))
         missing = messages[0].code == "required"
         detail = f"Where does the trip {name}?" if missing else str(messages[0])
-        return None, TripProblem("check_these_fields", detail, field=name)
+        return TripProblem("check_these_fields", detail, field=name)
     try:
-        return plan_trip(Ask(**query.validated_data)), None
+        return plan_trip(Ask(**query.validated_data))
     except TripProblem as problem:
-        return None, problem
+        return problem
 
 
 def _options(trip: Trip) -> list[dict]:

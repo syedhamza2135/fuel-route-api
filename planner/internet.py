@@ -4,6 +4,8 @@ import json
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import replace
+from functools import lru_cache
 from hashlib import sha256
 from itertools import pairwise
 from time import perf_counter
@@ -26,7 +28,7 @@ log = logging.getLogger(__name__)
 # Connections stay open between requests, which saves setting up TLS every time.
 http = urllib3.PoolManager(
     headers={"User-Agent": settings.USER_AGENT, "Accept-Encoding": "gzip"},
-    timeout=settings.HTTP_TIMEOUT,
+    timeout=urllib3.Timeout(connect=3, read=settings.HTTP_TIMEOUT),
     retries=False,
 )
 
@@ -64,20 +66,42 @@ def _get(url: str, **params):
 def fetch_road(*stops: tuple[float, float]) -> Road:
     """The driving route through these (lat, lng) stops, in one call.
 
-    OSRM is asked first. If it doesn't answer, Valhalla is, which runs somewhere else but only
-    takes trips up to 930 miles.
+    OSRM is asked first. If it doesn't answer, the example trips still have a stored road. For
+    the others Valhalla is asked, which runs somewhere else but only takes trips up to 930 miles.
     """
-    key = "road:" + ";".join(f"{lat:.5f},{lng:.5f}" for lat, lng in stops)
-    if (road := cache.get(key)) is None:
-        road = _from_osrm(stops) or _from_valhalla(stops)
-        if road is None:
-            raise TripProblem(
-                "routing_unavailable",
-                "The free routing service did not answer. Try again in a minute.",
-                503,
-            )
+    key = road_key(stops)
+    if road := cache.get(key):
+        return road
+    road = _from_osrm(stops) or _stored(key) or _from_valhalla(stops)
+    if road is None:
+        raise TripProblem(
+            "routing_unavailable",
+            "The free routing service did not answer. Try again in a minute.",
+            503,
+        )
+    if road.stored:
+        cache.set(key, road, timeout=60)  # then ask for a new one again
+    else:
         cache.set(key, road)
     return road
+
+
+def road_key(stops) -> str:
+    return "road:" + ";".join(f"{lat:.5f},{lng:.5f}" for lat, lng in stops)
+
+
+@lru_cache
+def _examples() -> dict:
+    return json.loads((settings.DATA_DIR / "example_roads.json").read_text())
+
+
+def _stored(key: str) -> Road | None:
+    """OSRM's answer from the day that scripts/store_example_roads.py was run."""
+    examples = _examples()
+    if found := examples["roads"].get(key):
+        road = Road.from_points(decode(found["line"]), found["miles"])
+        return replace(road, stored=examples["day"])
+    return None
 
 
 def _from_osrm(stops) -> Road | None:

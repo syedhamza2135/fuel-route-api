@@ -70,9 +70,9 @@ CACHES = {
 }
 
 STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
-WHITENOISE_USE_FINDERS = True  # so that runserver needs no collectstatic first
+WHITENOISE_USE_FINDERS = True  # so that nobody has to run collectstatic first
 if ON_VERCEL:
+    STATIC_ROOT = BASE_DIR / "staticfiles"
     # Names with a hash in them, so that browsers can keep the files for good.
     STORAGES = {
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"}
@@ -97,6 +97,10 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Plans the cheapest fuel stops for a drive between two places in the USA.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # Keep the order of urls.py and the serializers, which have the trip and its start first.
+    "SORT_OPERATIONS": False,
+    "SORT_OPERATION_PARAMETERS": False,
+    "SWAGGER_UI_SETTINGS": {"tryItOutEnabled": True, "defaultModelsExpandDepth": -1},
 }
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https") if ON_VERCEL else None
@@ -141,4 +145,4 @@ VALHALLA_URL = "https://valhalla1.openstreetmap.de/route"
 PHOTON_URL = "https://photon.komoot.io/api"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 USER_AGENT = "fuel-route-api/1.0 (coding exercise)"
-HTTP_TIMEOUT = 12  # seconds
+HTTP_TIMEOUT = 10  # seconds

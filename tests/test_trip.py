@@ -6,6 +6,7 @@ import pytest
 from planner.geometry import encode
 from planner.problems import TripProblem
 from planner.trip import Ask, plan_trip
+from planner.web.views import EXAMPLES
 
 pytestmark = pytest.mark.django_db
 
@@ -63,6 +64,7 @@ def test_an_extra_stop_has_to_earn_its_place(plan):
     assert len(cheapest.stops) == cheapest.options[-1].stops
     costs = [option.cost for option in cheapest.options]
     assert costs == sorted(costs, reverse=True), "more stops are only listed if they cost less"
+    assert cheapest.cost == cheapest.options[-1].cost, "the list and the total agree to the cent"
     assert cheapest.cost < plan("chicago_denver", stop_cost=100).cost
 
 
@@ -122,8 +124,17 @@ def test_says_so_when_every_router_is_down(internet):
     internet.will_say(OSRM, {"status": 502})
     internet.will_say(VALHALLA, None)
     with pytest.raises(TripProblem) as caught:
-        plan_trip(Ask("Dallas, TX", "Houston, TX"))
+        plan_trip(Ask("Austin, TX", "Houston, TX"))
     assert (caught.value.code, caught.value.status) == ("routing_unavailable", 503)
+
+
+@pytest.mark.parametrize("ends", EXAMPLES)
+def test_the_examples_work_without_a_router_and_say_so(internet, ends):
+    internet.will_say(OSRM, None)
+    trip = plan_trip(Ask(*ends))
+    assert trip.stops
+    assert {server for server, _ in trip.calls} == {OSRM}
+    assert "not answering" in trip.notes[-1]
 
 
 def test_no_road(internet):
