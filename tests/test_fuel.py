@@ -390,6 +390,14 @@ def test_estimates_a_stop_only_where_it_has_to():
     assert plan.notes == []
 
 
+def test_an_extra_stop_beats_an_extra_estimate():
+    """Two stops would do here, but only if both were made up."""
+    prices = price_list(FAR_AWAY, (300, 4.0), (710, 4.0))
+    plan = plan_fuel(road(720), prices, truck())
+    assert [stop.pump.listed for stop in plan.stops] == [False, True, True]
+    assert [option.stops for option in plan.options] == [3]
+
+
 def test_a_road_without_any_station_is_all_estimates():
     plan = plan_fuel(road(600), price_list(FAR_AWAY), truck())
     assert plan.stops

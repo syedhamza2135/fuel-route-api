@@ -1,5 +1,6 @@
 """The pages as a browser gets them, before any script has run."""
 
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -126,22 +127,59 @@ def test_the_list_to_copy_has_all_that_a_driver_needs(visit, client):
     assert "This plan: http://testserver/?start=New+York%2C+NY&finish=Los+Angeles%2C+CA" in text
 
 
-def test_every_option_is_a_link_to_that_plan(visit):
-    options = visit(**NEW_YORK_LOS_ANGELES).links("options")
+@pytest.mark.parametrize("stop_cost", [10, 0], ids=["recommended", "cheapest"])
+def test_every_option_is_a_link_to_that_plan(visit, stop_cost):
+    page = visit(**NEW_YORK_LOS_ANGELES, stop_cost=stop_cost)
+    options, cost = page.links("options"), _dollars(page.words("p", "dollars"))
     assert len(options) >= 5
-    for url in options.values():
-        page = visit(url)
-        (chosen,) = [a for a in page.all("a") if a.get("aria-current") == "true"]
-        stops, cost = re.fullmatch(r"(\d+) stops?, \$([\d.]+)", chosen["text"]).groups()
-        assert len(page.all("details")[1:]) == int(stops)
-        assert page.words("p", "dollars") == f"${cost}"
+    for says, url in options.items():
+        stops, sign, dollars = re.fullmatch(r"(\d+) stops?, ([+\u2212]?)(\$[\d.]+)", says).groups()
+        there = visit(url)
+        assert len(there.all("details")[1:]) == int(stops)
+        more = {"": 0, "+": _dollars(dollars), "\N{MINUS SIGN}": -_dollars(dollars)}[sign]
+        assert _dollars(there.words("p", "dollars")) == pytest.approx(cost + more)
 
 
-def test_the_way_in_google_maps_goes_by_the_stops(visit, client):
-    (link,) = [a for a in visit(**NEW_YORK_LOS_ANGELES).all("a") if "google" in a["href"]]
-    by_way_of = parse_qs(urlsplit(link["href"]).query)["waypoints"][0].split("|")
-    stops = client.get("/api/v1/trip", NEW_YORK_LOS_ANGELES).json()["stops"]
-    assert by_way_of == [f"{stop['lat']:.5f},{stop['lng']:.5f}" for stop in stops]
+def _dollars(text: str) -> float:
+    return float(text.strip("$").replace(",", ""))
+
+
+def test_the_examples_are_other_trips(visit):
+    assert list(visit(**DALLAS_HOUSTON).links("examples")) == [
+        "New York to Los Angeles",
+        "Chicago to Denver",
+        "Detroit to Buffalo",
+        "Seattle to Miami",
+    ]
+
+
+@pytest.mark.parametrize(("ends", "stop_cost"), [(EXAMPLES[0], 10), (EXAMPLES[-1], 0)])
+def test_the_way_in_google_maps_goes_by_the_first_nine_stops(visit, client, ends, stop_cost):
+    asked = {"start": ends[0], "finish": ends[1], "stop_cost": stop_cost}
+    (link,) = [a for a in visit(**asked).all("a") if "google" in a["href"]]
+    asks = parse_qs(urlsplit(link["href"]).query)
+    trip = client.get("/api/v1/trip", asked).json()
+
+    def at(place):
+        return f"{place['lat']:.5f},{place['lng']:.5f}"
+
+    assert (asks["origin"], asks["destination"]) == ([at(trip["start"])], [at(trip["finish"])])
+    assert asks["waypoints"][0].split("|") == [at(stop) for stop in trip["stops"][:9]]
+
+
+def test_the_drive_goes_by_the_same_numbers(visit, client):
+    page = visit(**NEW_YORK_LOS_ANGELES)
+    script = re.search(r'<script id="trip-data"[^>]*>(.*?)</script>', _html(page))[1]
+    drive, trip = json.loads(script), client.get("/api/v1/trip", NEW_YORK_LOS_ANGELES).json()
+    for there, stop in zip(drive["stops"], trip["stops"], strict=True):
+        assert there["at"] == [stop["lng"], stop["lat"]]
+        assert {name: there[name] for name in ("number", "price", "gallons", "cost")} == {
+            name: stop[name] for name in ("number", "price", "gallons", "cost")
+        }
+        assert (there["mile"], there["before"], there["after"]) == pytest.approx(
+            (stop["mile"], stop["tank_before"], stop["tank_after"]), abs=0.051
+        )
+    assert (drive["gallons"], drive["tank"], drive["mpg"], drive["reserve"]) == (25, 50, 10, 25)
 
 
 def test_a_trip_without_a_stop(visit):
@@ -227,7 +265,11 @@ def test_the_drawn_map_shows_the_same_place_as_the_interactive_one(ends):
     assert (road >= (left - 0.1, top - 0.1)).all()
     assert (road <= (left + width + 0.1, top + height + 0.1)).all()
     assert [end["name"] for end in picture["ends"]] == list(ends)
-    assert len(picture["stops"]) == len(trip.fuel.stops)
+    stations = [stop.pump.station for stop in trip.fuel.stops]
+    places = [road[0], road[-1], *project([(station.lat, station.lng) for station in stations])]
+    for sign, (x, y) in zip([*picture["ends"], *picture["stops"]], places, strict=True):
+        assert sign["left"] == pytest.approx(100 * (x - left) / width, abs=0.1)
+        assert sign["top"] == pytest.approx(100 * (y - top) / height, abs=0.1)
 
 
 @pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
@@ -248,6 +290,15 @@ def test_the_chart_has_every_station_at_its_mile_and_price(visit, ends):
         near = min(abs(x - across) + abs(y - down) for x, y in places)
         assert near < 0.25
     assert low - 0.05 <= min(pump.price for pump in trip.fuel.pumps)
+
+    level = re.findall(r"([\d.]+) ([\d.]+)", page.all("path", "line")[-1]["d"])
+    fuel = [(0, trip.request.start_gallons)]
+    for stop in trip.fuel.stops:
+        fuel += [(stop.pump.mile, stop.tank_before), (stop.pump.mile, stop.tank_after)]
+    fuel.append((trip.road.length, trip.fuel.arrives_with))
+    for (x, y), (mile, gallons) in zip(level, fuel, strict=True):
+        assert float(x) == pytest.approx(100 * mile / trip.road.length, abs=0.01)
+        assert 100 - float(y) == pytest.approx(100 * gallons / 50, abs=0.1)
 
     signs = page.all("button", "service-sign")
     for sign, stop in zip(signs, trip.fuel.stops, strict=True):
@@ -277,6 +328,7 @@ def test_the_picture_names_every_stop(client, asked):
         assert says.count(str(stop["number"])) == 2, "on the map and in the table"
         assert f"{stop['city']}, {stop['state']}" in says
         assert f"${stop['price']:.3f}" in says
+        assert any(text.startswith("Mile ") and stop["name"][:8] in text for text in says)
 
     height = float(root.get("height"))
     for group in root.iter(f"{svg}g"):
@@ -341,5 +393,5 @@ def test_a_page_that_is_not_there(visit):
 @pytest.mark.parametrize("url", ["/", "/driver", "/api/docs", "/nowhere"])
 def test_scripts_only_come_from_where_we_say(client, url):
     policy = client.get(url)["Content-Security-Policy"]
-    assert "script-src 'self' https://unpkg.com;" in policy
+    assert policy.startswith("default-src 'self'; script-src 'self' https://unpkg.com; ")
     assert "frame-ancestors 'none'" in policy

@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 from rest_framework.throttling import ScopedRateThrottle
 
 from planner.geometry import Road, decode
+from planner.models import Station
 from planner.trip import TripRequest, plan_trip
 
 from .conftest import OSRM, PHOTON, recorded
@@ -79,6 +80,9 @@ def test_answers_with_the_trip(call):
     }
     (stop,) = trip["stops"]
     assert (stop["state"], stop["estimated"]) == ("TX", False)
+    for place in (stop, stop["backup"]):
+        listed = Station.objects.filter(name=place["name"], city=place["city"], state="TX")
+        assert place["price"] in [round(station.price, 3) for station in listed]
 
 
 @pytest.mark.parametrize("stop_cost", [0, 10])

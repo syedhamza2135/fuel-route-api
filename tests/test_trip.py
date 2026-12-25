@@ -66,6 +66,24 @@ def test_where_the_price_list_is_empty_it_says_it_is_guessing(internet):
     assert trip.fuel.estimated_cost == trip.fuel.cost
 
 
+def test_does_not_guess_a_stop_for_fuel_that_nobody_asked_for(internet):
+    internet.has_roads("san_francisco_los_angeles")
+    trip = plan_trip(TripRequest("San Francisco, CA", "Los Angeles, CA", start_gallons=50))
+    assert trip.fuel.stops == []
+    assert trip.fuel.arrives_with == pytest.approx(50 - trip.road.length / 10, abs=0.1)
+    assert "has no station near this road to fill up at, so it arrives with" in trip.notes[0]
+
+
+def test_says_how_it_read_an_address(internet):
+    internet.knows_addresses()
+    internet.has_roads("dallas_houston")  # any road will do here
+    trip = plan_trip(TripRequest("1701 Wynkoop St, Denver", "O'Hare Airport"))
+    assert [note[:36] for note in trip.notes] == [
+        "“1701 Wynkoop St, Denver” was read a",
+        "“O'Hare Airport” was read as O'Hare "[:36],
+    ]
+
+
 def test_the_fuel_at_the_finish_follows_the_fuel_at_the_start():
     """A trip pays for what it burns, unless somebody says otherwise."""
     arrives = {
