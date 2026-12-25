@@ -73,10 +73,7 @@ STATIC_URL = "/static/"
 WHITENOISE_USE_FINDERS = True  # so that nobody has to run collectstatic first
 if ON_VERCEL:
     STATIC_ROOT = BASE_DIR / "staticfiles"
-    # Names with a hash in them, so that browsers can keep the files for good.
-    STORAGES = {
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"}
-    }
+    STORAGES = {"staticfiles": {"BACKEND": "config.static.HashedFiles"}}
 
 REST_FRAMEWORK = {
     # The API is public and has no users.
