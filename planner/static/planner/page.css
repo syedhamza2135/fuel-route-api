@@ -46,7 +46,7 @@ sup { font-size: .62em; line-height: 0; vertical-align: .5em; }
   position: relative;
   display: grid;
   /* However cheap the dip is, its sign stays clear of the words above it. */
-  --truck: clamp(8.5rem, min(14vw, 24vh), 13rem);
+  --truck: clamp(8.5rem, min(14vw, 24vh), 15rem);
   --road: calc((.92 * var(--truck) + 2.1rem) / (1 - var(--dip, .4)));
   grid-template: "bar bar" auto "say plan" auto "road road" minmax(var(--road), 1fr) / minmax(0, 1.25fr) minmax(0, 1fr);
   min-height: 100svh;
@@ -111,8 +111,12 @@ h1 {
 h1 span { display: block; }
 .on-the-road h1 { font-size: calc(var(--size) * .655); }
 .on-the-road .dollars { min-width: 3.9em; }
+/* The truck needs the room, and now the headline does the talking. */
+.syed, .key { transition: opacity .3s, visibility .3s; }
+.on-the-road .syed, .on-the-road .key { opacity: 0; visibility: hidden; }
 [data-live] span { display: block; }
 
+.total p { text-wrap: pretty; }
 .total { min-height: calc(2 * 1.35 * 1.0625rem + .8rem); display: flex; align-items: baseline; gap: 1.1rem; max-width: 43rem; margin-top: clamp(1rem, 2.6vh, 1.8rem); font-weight: 550; line-height: 1.35; }
 .dollars { font-size: clamp(2.2rem, 3.4vw, 3.3rem); font-weight: 900; letter-spacing: -.045em; line-height: 1; white-space: nowrap; }
 .dollars small { font-size: .5em; letter-spacing: -.02em; }
@@ -171,7 +175,7 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .road { cursor: grab; touch-action: pan-y; user-select: none; }
 .road:focus-visible { outline-offset: -6px; }
 .road.held { cursor: grabbing; }
-.town { position: absolute; bottom: 3rem; translate: -50% 0; color: #fff; font-weight: 800; }
+.town { position: absolute; bottom: 3rem; translate: -50% 0; color: #fff; font-weight: 800; white-space: nowrap; }
 .tip { position: absolute; z-index: 6; max-width: 17rem; padding: .45rem .7rem; border-radius: .35rem; background: var(--tar); color: #fff; font-size: .9rem; line-height: 1.3; pointer-events: none; transform: translate(var(--x, -50%), calc(-100% - .7rem)); width: max-content; }
 .tip b { color: var(--sign); font-weight: 800; }
 @media (prefers-reduced-motion: no-preference) {
@@ -181,7 +185,7 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
   .post.on b { animation: ring .5s; }
   @keyframes ring { 40% { scale: 1.25; } }
 }
-.post.on { z-index: 3; }
+.post.on:not(.dip, .now) { z-index: 3; }
 .post.on b { background: #fff; color: var(--tar); box-shadow: 0 0 0 3px var(--tar); }
 .dot.on { scale: 1.25; }
 .lorry { width: 100%; height: auto; overflow: visible; }
@@ -217,6 +221,7 @@ ol + .leave { margin-top: 0; padding-top: 1.4rem; border-top: 3px solid var(--ta
 .where { display: flex; align-items: center; gap: .8rem; font-size: 1rem; }
 .board { flex: none; padding: .22rem .6rem; border-radius: .3rem; background: var(--tar); color: #fff; font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
 .stop h3 { margin: .85rem 0 .7rem; font-size: clamp(1.6rem, 2.75vw, 2.5rem); letter-spacing: -.035em; line-height: 1; }
+.whole { display: inline-block; } /* "I-80" stays on one line */
 .miss { margin-top: .5rem; color: var(--grey); }
 .miss b { color: var(--tar); }
 .stop.dip { margin: 0 calc(-1 * clamp(1.1rem, 4vw, 4.5rem)) 0 calc(-1 * var(--side)); padding: 2.2rem clamp(1.1rem, 4vw, 4.5rem) 2.200rem var(--side); background: var(--sign); }
@@ -301,7 +306,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 .docs p { max-width: 41rem; }
 .docs pre { width: fit-content; max-width: 100%; margin: 1.6rem 0; padding: 1rem 1.3rem; overflow-x: auto; border-radius: .55rem; background: var(--tar); color: #fff; font-size: 1rem; }
 .docs .links { margin-top: 1.2rem; }
-.calls { max-width: 76rem; margin: 0 auto; padding: 2.5rem var(--side) 5rem; }
+.calls { max-width: 84rem; padding: 2.5rem var(--side) 5rem; }
 .calls .swagger-ui, .calls .swagger-ui :is(.opblock-tag, .opblock .opblock-summary-description, .info .title, .btn, label, table thead tr :is(td, th), .parameter__name, .response-col_status) { font-family: "Schibsted Grotesk", sans-serif; }
 .calls .swagger-ui .info { display: none; }
 .calls .swagger-ui .wrapper { padding: 0; }
@@ -326,7 +331,8 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 
 @media (max-width: 80rem) {
   .bar nav { gap: 1rem; font-size: .92rem; }
-  .field input { width: clamp(6rem, 11vw, 10rem); }
+  .field label { padding-left: .8rem; }
+  .field input { width: clamp(7rem, 14.2vw, 10.5rem); padding: 0 .3rem 0 .45rem; }
 }
 @media (max-width: 68rem) {
   .life { overflow-x: auto; scroll-snap-type: x proximity; }
@@ -358,10 +364,14 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .total { grid-area: total; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .7rem; min-height: 6.4rem; align-content: start; }
   .note { grid-area: syed; }
   .syed { grid-area: syed; margin-top: 1.4rem; }
-  .syed, .note { position: relative; z-index: 2; } /* the country can be bigger than its place */
   .note + .syed { grid-area: auto; grid-column: 1; }
   .problem, .problem + .examples { grid-column: 1; }
-  .corner { container-type: inline-size; margin: 4.6rem 2.4rem 3.4rem 2rem; }
+  /* Around a short trip the country is bigger than its place, so it fades out above and below. */
+  .corner { container-type: inline-size; margin: 1.2rem 0 0; padding: 3.4rem 2.4rem 3.4rem 2rem; mask: linear-gradient(#0000, #000 1.5rem calc(100% - 1.5rem), #0000); }
+  .shut { min-height: 100svh; grid-template-rows: auto auto auto 1fr auto; }
+  .shut .stretch { align-self: end; }
+  .shut .corner { display: none; }
+  .shut .drive { bottom: 2.2rem; }
   .plan { width: min(100cqw, 21rem * var(--ratio)); margin-inline: auto; }
 
   .stretch { z-index: 1; display: flex; flex-direction: column; }
@@ -379,6 +389,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .stops ol { order: 2; }
   .stops ol ~ * { order: 3; }
   .street { order: 1; height: 34vh; height: 34svh; z-index: 2; margin-top: 1.4rem; border-block: 3px solid var(--tar); }
+  [data-whole] { bottom: 2.3rem; }
   .stop { scroll-margin-top: 38svh; }
   .stop:first-child { border-top: 0; }
   .tools { margin-bottom: 3rem; }
@@ -388,6 +399,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .life .road { height: 18rem; }
   .behind { padding-inline: .8rem; }
 }
+@media (min-width: 40rem) and (max-width: 60rem) { h1 { min-height: calc(1.95 * var(--size)); } }
 @media (max-width: 26rem) {
   .drive { gap: .7rem; }
   .drive .from { width: 9.5rem; white-space: normal; line-height: 1.2; }

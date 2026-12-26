@@ -215,10 +215,11 @@ function set_up(page) {
       navigator.share({ title: document.title, text }).catch(() => {}); // they changed their mind
     });
   }
-  // Taking a look at the tank should not cover the page for good.
-  document.addEventListener("pointerdown", ({ target }) => {
-    if (!target.closest(".more")) $(".more").open = false;
-  });
 }
+
+// Taking a look at the tank should not cover the page for good.
+document.addEventListener("pointerdown", ({ target }) => {
+  if (!target.closest(".more")) $(".more").open = false;
+});
 
 set_up($("#trip"));

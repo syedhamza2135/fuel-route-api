@@ -134,7 +134,8 @@ function show(state) {
 function label() {
   const button = $("[data-drive]");
   button.classList.toggle("on", frame > 0);
-  button.lastElementChild.textContent = frame ? "Pause" : mile === null ? "Drive it" : "Drive on";
+  const says = frame ? "Pause" : mile === null ? "Drive it" : mile < plan.length ? "Drive on" : "Drive it again";
+  button.lastElementChild.textContent = says;
 }
 
 // --- Driving ------------------------------------------------------------------------------------

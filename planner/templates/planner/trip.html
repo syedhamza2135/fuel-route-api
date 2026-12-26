@@ -11,7 +11,7 @@
 {% block body %}
 <p class="sr" role="status" id="announce"></p>
 <div class="trip" id="trip">
-  <div class="hero" style="--dip:{{ road.dip }}">
+  <div class="hero{% if not trip %} shut{% endif %}" style="--dip:{{ road.dip }}">
     <header class="bar">
       {% if trip %}<a class="skip" href="#stops">Skip to the fuel stops</a>{% endif %}
       {% include "planner/logo.html" %}
