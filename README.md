@@ -25,7 +25,7 @@ This began as a coding exercise.
 | The money spent on fuel, at 10 miles to the gallon | `total_fuel_cost`, and the gallons and dollars for each stop |
 | The price list that came with it | 8,151 rows, and [what was wrong with some of them](https://fuel.syedhamza.xyz/#list) |
 | A free routing API, called once if possible | OSRM, once for most trips. Every answer lists its calls. |
-| A quick answer | About 70 ms for a new trip on the live site |
+| A quick answer | About 60 ms for a new trip on the live site |
 | The latest stable Django | 6.1 |
 
 ## Run it
@@ -137,7 +137,7 @@ The usual shortcut is to drive to the cheapest station in range, fill up and rep
 
 The time is the middle one of 15 runs of `scripts/benchmark.py` on my laptop. The first run of a trip takes longer, up to 170 ms. The roads of these five are in the repo, so they need no outside call. Most other trips make one, and none when somebody asks again within a day.
 
-The live site runs in Frankfurt, close to the routing servers. A new trip takes it about 70 ms, and half of that is the call for the road. I measured that on eight drives of 1,000 to 2,100 miles that nobody had asked for before. Your request still has to get to Frankfurt and back. `timing` in every answer has its own numbers.
+The live site runs in Frankfurt, close to the routing servers. A new trip takes it about 60 ms, and half of that is the call for the road. That's the middle one of eight drives of 1,100 to 1,500 miles that nobody had asked for before. Your request still has to get to Frankfurt and back. `timing` in every answer has its own numbers.
 
 ## Tests
 
