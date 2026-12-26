@@ -23,7 +23,7 @@ This began as a coding exercise.
 | Stops that are cost-effective | The cheapest plan there is, as long as every extra stop saves at least $10 |
 | A truck with a range of 500 miles | It fills up as often as it has to, and keeps 25 miles of fuel in reserve |
 | The money spent on fuel, at 10 miles to the gallon | `total_fuel_cost`, and the gallons and dollars for each stop |
-| The price list that came with it | 8,155 rows, and [what I did with the messy ones](https://fuel.syedhamza.xyz/#list) |
+| The price list that came with it | 8,151 rows, and [what I did with the messy ones](https://fuel.syedhamza.xyz/#list) |
 | A free routing API, called once if possible | OSRM, once for most trips. Every answer lists its calls. |
 | A quick answer | About 60 ms for a new trip on the live site |
 | The latest stable Django | 6.1 |
