@@ -1,6 +1,6 @@
 """Put a bug into a copy of the code, see if a test notices, and go on to the next one.
 
-    uv run python scripts/plant_bugs.py                   # every bug, which takes ten minutes
+    uv run python scripts/plant_bugs.py                   # every bug, in about 20 minutes
     uv run python scripts/plant_bugs.py fuel.py web/      # only in files with this in their name
 
 The bugs are in tests/planted_bugs.py. One that gets past the tests is a test that is missing.

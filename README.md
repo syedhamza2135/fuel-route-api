@@ -21,9 +21,9 @@ This began as a coding exercise.
 | A start and a finish in the USA | A town, a ZIP code, a street address or coordinates |
 | A map of the route with the fuel stops | A web page, a picture and GeoJSON. Every answer has links to all three. |
 | Stops that are cost-effective | The cheapest plan there is, as long as every extra stop saves at least $10 |
-| A truck with a range of 500 miles | It fills up as often as it has to, and never gets below 25 miles of fuel |
+| A truck with a range of 500 miles | It fills up as often as it has to, and keeps 25 miles of fuel in reserve |
 | The money spent on fuel, at 10 miles to the gallon | `total_fuel_cost`, and the gallons and dollars for each stop |
-| The price list that came with it | All 8,151 rows, and [what was wrong with some of them](https://fuel.syedhamza.xyz/#list) |
+| The price list that came with it | 8,151 rows, and [what was wrong with some of them](https://fuel.syedhamza.xyz/#list) |
 | A free routing API, called once if possible | OSRM, once for most trips. Every answer lists its calls. |
 | A quick answer | About 70 ms for a new trip on the live site |
 | The latest stable Django | 6.1 |
@@ -143,7 +143,7 @@ The live site runs in Frankfurt, close to the routing servers. A new trip takes 
 
 `uv run pytest` takes half a minute and never goes online. The test I care about most makes 600 small random trips, works out every possible plan for each one, and checks that the planner finds the same cost.
 
-I test the tests too. [`tests/planted_bugs.py`](tests/planted_bugs.py) is a list of @@ mistakes, like "The way back from a pump is free". `scripts/plant_bugs.py` makes them one at a time, in a copy of the code, and a test has to fail each time. When I started with 104 of them, 27 got past the tests. Now none of the @@ does.
+I test the tests too. [`tests/planted_bugs.py`](tests/planted_bugs.py) is a list of 151 mistakes, like "The way back from a pump is free". `scripts/plant_bugs.py` makes them one at a time, in a copy of the code, and a test has to fail each time. When I started with 104 of them, 27 got past the tests. Now none of the 151 does.
 
 ## What it doesn't do
 
