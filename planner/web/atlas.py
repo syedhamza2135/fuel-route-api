@@ -130,7 +130,12 @@ def _signs(trip, line, frame: Frame) -> dict:
         )
     return {
         "ends": [
-            {"name": spot.name, **placed(here), "side": _side(here, there)}
+            {
+                "name": spot.name,
+                "town": spot.name.split(",")[0],
+                **placed(here),
+                "side": _side(here, there),
+            }
             for spot, here, there in (
                 (trip.start, line[0], line[-1]),
                 (trip.finish, line[-1], line[0]),

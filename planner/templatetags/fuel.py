@@ -19,6 +19,15 @@ def pump_price(dollars) -> str:
 
 
 @register.filter
+def ordinal_word(number: int) -> str:
+    """'An eighth', to start a sentence about one stop more."""
+    words = "zeroth first second third fourth fifth sixth seventh eighth ninth tenth".split()
+    if number >= len(words):
+        return "one more"
+    return f"{'an' if number == 8 else 'a'} {words[number]}"
+
+
+@register.filter
 def exit_number(address: str) -> str:
     """'I-44, EXIT 283 & US-69' gives '283'."""
     match = re.search(EXIT, address, re.I)

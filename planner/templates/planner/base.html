@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Fuel route{% endblock %}</title>
-  <meta name="description" content="{% block description %}The cheapest places to buy fuel on a drive across the lower 48 states.{% endblock %}">
-  <meta property="og:title" content="{% block share_title %}Fuel route{% endblock %}">
-  <meta property="og:description" content="{% block share_description %}The cheapest places to buy fuel on a drive across the lower 48 states.{% endblock %}">
+  <title>{% block title %}Dip{% endblock %}</title>
+  <meta name="description" content="{% block description %}Type a road trip and see where the fuel is cheap, where to stop and how much to buy.{% endblock %}">
+  <meta property="og:title" content="{% block share_title %}Dip{% endblock %}">
+  <meta property="og:description" content="Type a road trip and see where the fuel is cheap, where to stop and how much to buy.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'planner/share.png' %}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A map of the road from New York to Los Angeles with seven fuel stops, for $878.63">
+  <meta property="og:image:alt" content="A painted Pakistani truck in a dip of a black road on a yellow field. It says: Buy the dip.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="color-scheme" content="light dark">
-  <link rel="preload" href="{% static 'planner/fonts/overpass.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#ffcd00">
+  <link rel="preload" href="{% static 'planner/fonts/schibsted-grotesk.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'planner/page.css' %}">
   <link rel="icon" href="{% static 'planner/icon.svg' %}" type="image/svg+xml">
   {% block head %}{% endblock %}

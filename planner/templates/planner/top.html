@@ -1,8 +1,5 @@
-<header class="top">
-  <a class="name" href="{% url 'trip-page' %}">Fuel route</a>
-  {% with here=request.resolver_match.url_name %}<nav aria-label="Main">
-    <a href="{% url 'docs' %}"{% if here == "docs" %} aria-current="page"{% endif %}>API</a>
-    <a href="https://github.com/syedhamza2135/fuel-route-api">Code</a>
-    <a href="{% url 'driver' %}"{% if here == "driver" %} aria-current="page"{% endif %}>About me</a>
-  </nav>{% endwith %}
-</header>
+{% with here=request.resolver_match.url_name %}<nav aria-label="Main">
+  <a href="{% url 'docs' %}"{% if here == "docs" %} aria-current="page"{% endif %}>API</a>
+  <a href="https://github.com/syedhamza2135/fuel-route-api">Code</a>
+  <a href="{% url 'trip-page' %}#syed">Who made this</a>
+</nav>{% endwith %}

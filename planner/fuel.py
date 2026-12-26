@@ -9,7 +9,7 @@ from django.conf import settings
 from .geometry import Road
 from .optimizer import Plan, Solver, Truck
 from .problems import TripProblem
-from .reasons import gallons, why_here, why_this_much
+from .reasons import gallons, order, why_here
 from .stations import PriceList, Pump, estimated_stops, named
 
 EXTRA_STOPS = 6  # how far past the fewest possible stops the options go
@@ -32,15 +32,15 @@ class Stop:
     cost: float
     tank_before: float  # gallons, when it pulls off the road
     tank_after: float  # gallons, when it is back on the road
+    order: str
     why_here: str
-    why_this_much: str
     choices: list[Pump]  # every listed station it could have picked instead
     reach: float  # the mile it could have got to without stopping here
     backup: Backup | None
 
     @property
     def why(self) -> str:
-        return f"{self.why_here} {self.why_this_much}"
+        return f"{self.order} {self.why_here}"
 
 
 @dataclass(frozen=True)
@@ -213,6 +213,7 @@ def _stops(plan: Plan, pumps: list[Pump], truck: Truck, solver: Solver) -> list[
     """The plan in gallons and dollars, with the reason for every stop."""
     mpg = settings.MILES_PER_GALLON
     others = solver.without_each_stop(plan)
+    lowest = min((pump.price for pump in pumps if pump.listed), default=0.0)
     stops: list[Stop] = []
     fuel, here, last = truck.at_start, 0.0, -1
     for (index, bought), other in zip(plan.buys, others, strict=True):
@@ -237,8 +238,8 @@ def _stops(plan: Plan, pumps: list[Pump], truck: Truck, solver: Solver) -> list[
                 cost=bill[1],
                 tank_before=fuel / mpg,
                 tank_after=(fuel + bought) / mpg,
+                order=order(pump, bill[0], after, gets_to, truck, lowest),
                 why_here=why_here(pump, choices, reach, gets_to, truck),
-                why_this_much=why_this_much(pump, after, gets_to, truck),
                 choices=choices,
                 reach=reach,
                 backup=_backup(index, plan, other, pumps),

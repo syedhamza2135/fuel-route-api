@@ -1,0 +1,20 @@
+{% load humanize fuel %}
+{% if trip.fuel.careless and trip.fuel.saved >= 1 or options|length > 1 %}
+<section class="worth" aria-labelledby="worth">
+  {% if trip.fuel.careless and trip.fuel.saved >= 1 %}
+  <h2 id="worth">Knowing the prices saves ${{ trip.fuel.saved|floatformat:0|intcomma }}</h2>
+  <dl class="bars">
+    <div style="--long:{{ careless.this }}%"><dt>This plan</dt><dd>${{ trip.fuel.cost|floatformat:2|intcomma }}</dd></div>
+    <div class="without" style="--long:100%"><dt>Filling up whenever the tank runs low</dt><dd>${{ trip.fuel.careless.cost|floatformat:2|intcomma }}</dd></div>
+  </dl>
+  {% else %}<h2 id="worth">How many stops?</h2>{% endif %}
+  {% if options|length > 1 %}
+  <div class="options">
+    <p>{% if recommended.option.chosen %}{% if one_more %}{{ one_more.option.stops|ordinal_word|capfirst }} stop would save another ${{ one_more.saves|floatformat:2 }}. The plan skips it, because a stop takes time and has to save at least ${{ trip.request.stop_cost|floatformat }}.{% else %}More stops don’t make this trip cheaper.{% endif %}{% else %}You picked {{ trip.fuel.stops|length }}. The plan would have {{ recommended.option.stops }}, because an extra stop has to save at least ${{ trip.request.stop_cost|floatformat }}.{% endif %}</p>
+    <ul aria-label="Number of stops">
+      {% for option in options %}<li><a href="{{ option.url }}"{% if option.option.chosen %} aria-current="true"{% endif %}><b>{{ option.option.stops }} stop{{ option.option.stops|pluralize }}</b> {% if option.option.chosen %}${{ option.option.cost|floatformat:2|intcomma }}{% elif option.saves > 0 %}−${{ option.saves|floatformat:2|intcomma }}{% else %}+${{ option.costs_more|floatformat:2|intcomma }}{% endif %}</a></li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+</section>
+{% endif %}

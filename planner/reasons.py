@@ -1,4 +1,4 @@
-"""Why the plan is what it is, in one or two plain sentences for each stop.
+"""What to do at each stop and why, the way a co-driver would say it.
 
 Every sentence is checked against the numbers it talks about. None of them guesses.
 """
@@ -46,25 +46,35 @@ def why_here(pump: Pump, choices: list[Pump], reach: float, gets_to: float, truc
     )
 
 
-def why_this_much(pump: Pump, after: Pump | None, gets_to: float, truck: Truck) -> str:
-    """`after` is the next stop."""
+def order(
+    pump: Pump, buys: float, after: Pump | None, gets_to: float, truck: Truck, lowest: float
+) -> str:
+    """How much to buy here. `after` is the next stop, `lowest` the best price on the road."""
+    full = gets_to > full_tank_from(pump, truck) - CLOSE
+    few = "only " if buys * settings.MILES_PER_GALLON < settings.TANK_MILES / 2 else ""
+    what = "Fill up" if full else f"Buy {gallons(buys)}"
     if after is None:
-        return f"Buys enough to arrive with {gallons(truck.at_finish / settings.MILES_PER_GALLON)}."
+        left = gallons(truck.at_finish / settings.MILES_PER_GALLON)
+        return f"{what}. You’ll arrive with {left} left."
 
-    # "Just enough to reach Reno" makes no sense for two stops in Reno.
-    same_town = (after.station.city, after.station.state) == (pump.station.city, pump.station.state)
-    where = after.station.name if same_town else after.station.city
-    saves = pump.price - after.price
-    just_enough = after.mile + max(after.detour - truck.reserve, 0)
-    if gets_to < just_enough + CLOSE:
-        if saves < 0.005:
-            return f"Buys just enough to reach {where}."
-        return f"Buys just enough to reach {where}, where it costs {cents(saves)} less."
-    if gets_to > full_tank_from(pump, truck) - CLOSE:
-        if saves < -0.005:
-            return f"Fills up, because the next stop costs {cents(-saves)} more."
-        return f"Fills up to get as far as {where}."
-    return f"Buys enough to reach {where}, which charges the same."
+    more = after.price - pump.price
+    if more <= -0.005:
+        just_enough = after.mile + max(after.detour - truck.reserve, 0)
+        what = f"Buy {few}{gallons(buys)}" if gets_to < just_enough + CLOSE and not full else what
+        return f"{what}. It’s {cents(-more)} less {_where(after, pump)}."
+    if more < 0.005:
+        return f"{what}. It costs the same {_where(after, pump)}."
+    if full and pump.listed and pump.price < lowest + SAME:
+        return "Fill up. Nothing on this road is cheaper."
+    return f"{what}. It’s {cents(more)} more {_where(after, pump)}."
+
+
+def _where(there: Pump, here: Pump) -> str:
+    """The next stop. "It's cheaper in Reno" makes no sense for two stops in Reno."""
+    station, state = there.station, there.station.state
+    if state != here.station.state:
+        return f"in {station.city}, {STATES[state]}"
+    return f"at {station.name}" if station.city == here.station.city else f"in {station.city}"
 
 
 def full_tank_from(pump: Pump, truck: Truck) -> float:

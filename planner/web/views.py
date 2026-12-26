@@ -16,9 +16,10 @@ from ..names import STATES
 from ..problems import TripProblem
 from ..trip import Trip, TripRequest, plan_trip
 from .atlas import drawing
-from .chart import chart
-from .driver import DRIVER, LOG, grid
+from .headline import cheapest, headline, trouble
 from .picture import picture
+from .profile import profile
+from .story import life
 
 EXAMPLES = [
     ("New York, NY", "Los Angeles, CA"),
@@ -37,7 +38,7 @@ def trip_page(request):
     if not {"start", "finish"} & request.GET.keys():
         asked |= dict(zip(("start", "finish"), EXAMPLES[0], strict=True))
     found = _plan(asked)
-    context: dict[str, Any] = {"asked": asked, "driver": DRIVER}
+    context: dict[str, Any] = {"asked": asked, "life": life()}
     if isinstance(found, Trip):
         context |= _show(
             found, page=request.build_absolute_uri(_page_url(found.request.as_query()))
@@ -47,6 +48,7 @@ def trip_page(request):
         return response
     context |= {
         "problem": found,
+        "headline": trouble(found, asked),
         "wrong": found.extra.get("field"),
         "suggestions": [
             {"name": name, "url": _page_url(asked | {found.extra["field"]: name})}
@@ -73,13 +75,6 @@ def trip_image(request):
     return response
 
 
-def driver_page(request):
-    context = {"driver": DRIVER, "log": LOG, "grid": grid()}
-    response = render(request, "planner/driver.html", context)
-    response["Cache-Control"] = settings.CDN_CACHE
-    return response
-
-
 def _plan(asked) -> Trip | TripProblem:
     query = TripQuery(data=asked)
     if not query.is_valid():
@@ -92,25 +87,34 @@ def _plan(asked) -> Trip | TripProblem:
 
 def _show(trip: Trip, page: str) -> dict[str, Any]:
     """Everything the page has to say about a trip. `page` is its own address, to share."""
-    atlas, prices = drawing(trip), chart(trip)
+    atlas, road = drawing(trip), profile(trip)
     options = _options(trip)
     return {
         "trip": trip,
         "map": atlas,
-        "chart": prices,
+        "road": road,
+        "headline": headline(trip),
+        "dip": cheapest(trip) if trip.fuel.stops else None,
         "options": options,
         "recommended": next(option for option in options if option["option"].recommended),
+        "one_more": next(
+            (o for o in options if o["option"].stops == len(trip.fuel.stops) + 1 and o["saves"] > 0),
+            None,
+        ),
+        "careless": trip.fuel.careless
+        and {"this": round(100 * trip.fuel.cost / trip.fuel.careless.cost, 1)},
         "directions": directions(trip),
         "page": page,
         "json_url": reverse("trip") + "?" + urlencode(trip.request.as_query()),
         "examples": _examples(without=(trip.start.name, trip.finish.name)),
-        "for_scripts": _for_scripts(trip, atlas, prices["stations"]),
+        "for_scripts": _for_scripts(trip, atlas, road["for_scripts"]),
     }
 
 
-def _for_scripts(trip: Trip, atlas: dict, stations: list) -> dict:
+def _for_scripts(trip: Trip, atlas: dict, road: dict) -> dict:
     """What the map and the drive need to know. The words on the page don't depend on it."""
     return {
+        "road": road,
         "frame": atlas["corners"],
         "route": encode(trip.road.simplified(POLYLINE_TOLERANCE).points),
         "length": trip.road.length,
@@ -119,12 +123,23 @@ def _for_scripts(trip: Trip, atlas: dict, stations: list) -> dict:
             for spot, end in zip((trip.start, trip.finish), atlas["ends"], strict=True)
         ],
         "states": [[STATES[code], round(start, 1)] for code, start, _ in trip.states],
-        "stations": stations,
+        "stations": [
+            [
+                round(pump.price, 3),
+                round(pump.mile, 1),
+                pump.station.name,
+                f"{pump.station.city}, {pump.station.state}",
+                pump.station.lng,
+                pump.station.lat,
+            ]
+            for pump in trip.fuel.pumps
+        ],
         "stops": [
             {
                 "number": stop.number,
                 "at": [stop.pump.station.lng, stop.pump.station.lat],
                 "town": f"{stop.pump.station.city}, {stop.pump.station.state}",
+                "order": stop.order,
                 "listed": stop.pump.listed,
                 "mile": round(stop.pump.mile, 2),
                 "price": stop.pump.price,
@@ -135,6 +150,7 @@ def _for_scripts(trip: Trip, atlas: dict, stations: list) -> dict:
             }
             for stop in trip.fuel.stops
         ],
+        "dip": trip.fuel.stops.index(cheapest(trip)) if trip.fuel.stops else None,
         "gallons": trip.request.start_gallons,
         "tank": settings.TANK_MILES / settings.MILES_PER_GALLON,
         "reserve": trip.request.reserve_miles,

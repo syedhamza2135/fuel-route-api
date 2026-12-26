@@ -1,2195 +1,287 @@
-/* The look: a road atlas with a highlighter line on it, and the signs you see from the cab.
-   Green, blue and yellow are the ones the US uses for guide signs, service signs and exit panels.
-   Overpass is a free descendant of Highway Gothic, the lettering on those signs. */
-
-@layer base, page, sign, trip, strip, stage, log, docs, print;
+/* Yellow and black from American warning signs, one typeface, and one thing in full colour: the truck. */
 
 @font-face {
-  font-family: Overpass;
-  src: url("fonts/overpass.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted-grotesk.woff2") format("woff2");
+  font-weight: 400 900;
   font-display: swap;
-  /* The font's own numbers leave more room below than above, so text sat too high in buttons. */
-  ascent-override: 97%;
-  descent-override: 27%;
-  line-gap-override: 0%;
 }
 
-@layer base {
-  :root {
-    color-scheme: light dark;
-    --page: light-dark(#f5f7f4, #101614);
-    --card: light-dark(#ffffff, #18201d);
-    --ink: light-dark(#12241e, #e9efeb);
-    --quiet: light-dark(#53645d, #a3b5ac);
-    --rule: light-dark(#d6ddd6, #2c3834);
-    --land: light-dark(#e9ede4, #1b2521);
-    --water: light-dark(#c8dbe0, #0d161a);
-    --border: light-dark(#b3beb2, #3b4a44);
-    --dot: light-dark(#7a8a82, #7f9188);
-
-    --guide: #006747;
-    --guide-deep: #00563b;
-    --service: #0b4ea2;
-    --yellow: #ffd100;
-    --on-yellow: #12241e;
-    --link: light-dark(#0b4ea2, #8bbcf7);
-    --alarm: light-dark(#fff3c4, #4a3d05);
-
-    --round: 0.5rem;
-    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
-
-  *,
-  ::before,
-  ::after {
-    box-sizing: border-box;
-    margin: 0;
-  }
-
-  html {
-    -webkit-text-size-adjust: none;
-    text-size-adjust: none;
-  }
-
-  body {
-    color: var(--ink);
-    background: var(--page);
-    font: 400 1rem/1.5 Overpass, "Segoe UI", system-ui, sans-serif;
-    font-variant-numeric: tabular-nums;
-    text-wrap: pretty;
-  }
-
-  h1,
-  h2,
-  h3 {
-    font-size: 1rem;
-    line-height: 1.25;
-    text-wrap: balance;
-  }
-
-  a {
-    color: var(--link);
-    text-underline-offset: 0.18em;
-    text-decoration-thickness: 1px;
-  }
-
-  a:hover {
-    text-decoration-thickness: 2px;
-  }
-
-  ul,
-  ol {
-    padding: 0;
-    list-style: none;
-  }
-
-  button,
-  input {
-    font: inherit;
-    color: inherit;
-  }
-
-  button {
-    cursor: pointer;
-  }
-
-  sup {
-    font-size: 0.62em;
-    line-height: 0;
-    vertical-align: 0.52em;
-  }
-
-  [hidden] {
-    display: none !important;
-  }
-
-  :focus-visible {
-    outline: 3px solid var(--link);
-    outline-offset: 2px;
-  }
-
-  [tabindex="-1"]:focus {
-    outline: 0; /* moved there by a script, so that a screen reader reads on from the right place */
-  }
-
-  .skip {
-    position: absolute;
-    z-index: 9;
-    left: 0.75rem;
-    padding: 0.6rem 1rem;
-    color: var(--on-yellow);
-    font-weight: 700;
-    background: var(--yellow);
-    border-radius: 0 0 var(--round) var(--round);
-    translate: 0 -110%;
-  }
-
-  .skip:focus {
-    translate: 0;
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+:root {
+  --sign: #ffcd00;
+  --sun: #ffdc4a;
+  --tar: #141414;
+  --asphalt: #262626;
+  --paper: #fff;
+  --grey: #5f5f5f;
+  --line: #dcdcdc;
+  --side: clamp(1.1rem, 3.2vw, 3rem);
+  color-scheme: light;
 }
 
-@layer page {
-  .trip {
-    --side: 1.25rem;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .trip > :not(.stage, .skip) {
-    padding-inline: var(--side);
-  }
-
-  .top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-top: 0.9rem;
-  }
-
-  .top .name {
-    color: inherit;
-    font-weight: 800;
-    font-size: 1.125rem;
-    letter-spacing: -0.01em;
-    text-decoration: none;
-  }
-
-  .top nav {
-    display: flex;
-    gap: 1.1rem;
-    font-size: 0.9375rem;
-  }
-
-  .top nav a {
-    padding-block: 0.3rem;
-    color: var(--quiet);
-  }
-
-  .top nav a[aria-current] {
-    color: var(--ink);
-    font-weight: 700;
-    text-decoration: none;
-    box-shadow: inset 0 -3px 0 var(--yellow);
-  }
-
-  .foot {
-    display: grid;
-    gap: 0.6rem;
-    margin-top: 1.5rem;
-    padding-block: 1.1rem 2rem;
-    color: var(--quiet);
-    font-size: 0.875rem;
-  }
-
-  .foot p:first-child {
-    color: var(--ink);
-    font-size: 0.9375rem;
-  }
-
-  .foot p:last-child a {
-    color: inherit;
-  }
-
-  /* On a narrow screen the map goes between the cost and the list. */
-  @media (width < 64rem) {
-    .trip {
-      reading-flow: grid-order;
-    }
-
-    .stage {
-      display: contents;
-    }
-
-    .total {
-      order: 1;
-    }
-
-    .view {
-      order: 2;
-    }
-
-    .stops {
-      order: 3;
-    }
-
-    .chart {
-      order: 4;
-    }
-
-    .foot {
-      order: 5;
-    }
-  }
-
-  @media (width >= 64rem) {
-    .trip {
-      --side: 1.75rem;
-      grid-template-columns: clamp(27.5rem, 34vw, 31rem) minmax(0, 1fr);
-      grid-auto-rows: max-content;
-    }
-
-    .trip > * {
-      grid-column: 1;
-    }
-
-    .trip > .stage {
-      grid-column: 2;
-      grid-row: 1 / span 12;
-    }
-  }
+*, ::before, ::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--paper);
+  color: var(--tar);
+  font: 450 1.0625rem/1.5 "Schibsted Grotesk", system-ui, sans-serif;
 }
+h1, h2, h3 { font-weight: 900; letter-spacing: -.04em; word-spacing: .07em; line-height: .92; text-wrap: balance; }
+ol, ul { list-style: none; padding: 0; }
+a { color: inherit; text-decoration-thickness: .09em; text-underline-offset: .16em; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+svg { display: block; }
+i { font-style: normal; }
+sup { font-size: .62em; line-height: 0; vertical-align: .5em; }
+:focus-visible { outline: 3px solid var(--tar); outline-offset: 3px; border-radius: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 1rem; top: -4rem; z-index: 9; padding: .6rem 1rem; background: var(--tar); color: #fff; }
+.skip:focus { top: 1rem; }
 
-/* The three kinds of sign: a green one to plan with, a blue one for each stop, an exit panel. */
-@layer sign {
-  .lead {
-    max-width: calc(100% - 11.25rem); /* the tab of the sign stands next to it */
-    margin-top: 1rem;
-    font-size: 1.3125rem;
-    font-weight: 700;
-    line-height: 1.16;
-    letter-spacing: -0.012em;
-    text-wrap: balance;
-  }
+/* --- The first screen ----------------------------------------------------------------------- */
 
-  .guide-sign {
-    position: relative;
-    margin-top: 0.75rem;
-    padding: 0.85rem 1rem 0.625rem;
-    color: #fff;
-    background: var(--guide);
-    border-radius: 1rem;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 24px -12px rgb(0 40 28 / 0.55);
-  }
-
-  /* The white line that runs just inside the edge of the real ones. */
-  .guide-sign::before,
-  .guide-sign .tab::before {
-    content: "";
-    position: absolute;
-    inset: 0.3125rem;
-    border: 2px solid #fff;
-    border-radius: 0.75rem;
-    pointer-events: none;
-  }
-
-  .guide-sign .tab {
-    position: absolute;
-    right: 0.875rem;
-    bottom: calc(100% - 0.3125rem);
-    padding: 0.5rem 1rem 0.6rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1.2;
-    background: var(--guide);
-    border-radius: 0.625rem 0.625rem 0 0;
-  }
-
-  .guide-sign .tab::before {
-    inset: 0.25rem 0.25rem 0;
-    border-bottom: 0;
-    border-radius: 0.45rem 0.45rem 0 0;
-  }
-
-  .ends {
-    position: relative;
-    display: grid;
-    gap: 0.25rem;
-    padding-right: 3rem;
-  }
-
-  .field {
-    position: relative;
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr);
-    align-items: center;
-  }
-
-  .field label {
-    padding-top: 0.15rem;
-    font-size: 0.9375rem;
-    font-weight: 500;
-  }
-
-  .field input {
-    width: 100%;
-    min-height: 2.5rem;
-    padding: 0.2rem 0 0;
-    font-size: 1.3125rem;
-    font-weight: 700;
-    background: none;
-    border: 0;
-    border-bottom: 1.5px solid rgb(255 255 255 / 0.62);
-    border-radius: 0;
-    text-overflow: ellipsis;
-  }
-
-  .field input::placeholder {
-    color: rgb(255 255 255 / 0.78);
-    font-weight: 500;
-  }
-
-  .field input:hover {
-    border-color: #fff;
-  }
-
-  .guide-sign :is(input, button, summary):focus-visible {
-    outline: 2px solid var(--yellow);
-    outline-offset: 2px;
-  }
-
-  .guide-sign .exit-only:focus-visible {
-    outline-color: #fff;
-  }
-
-  .guide-sign input[aria-invalid] {
-    border-color: var(--yellow);
-    box-shadow: 0 1.5px 0 var(--yellow);
-  }
-
-  .swap {
-    position: absolute;
-    right: -0.25rem;
-    top: 50%;
-    display: grid;
-    place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
-    background: none;
-    border: 0;
-    border-radius: 50%;
-    translate: 0 -50%;
-  }
-
-  .swap:hover {
-    background: var(--guide-deep);
-  }
-
-  .swap svg {
-    width: 1.5rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .places {
-    position: absolute;
-    inset: calc(100% + 4px) 0 auto;
-    z-index: 5;
-    padding: 0.3rem;
-    color: var(--ink);
-    background: var(--card);
-    border-radius: var(--round);
-    box-shadow: 0 0 0 1px var(--rule), 0 14px 34px -10px rgb(0 0 0 / 0.45);
-  }
-
-  p.places {
-    padding: 0.7rem 0.9rem 0.6rem;
-    font-size: 0.9375rem;
-    line-height: 1.35;
-  }
-
-  .places li {
-    padding: 0.55rem 0.7rem 0.45rem;
-    border-radius: 0.3rem;
-    cursor: pointer;
-  }
-
-  .places li:is(:hover, [aria-selected="true"]) {
-    color: #fff;
-    background: var(--guide);
-  }
-
-  .problem {
-    margin-top: 0.8rem;
-    padding: 0.7rem 0.85rem 0.65rem;
-    color: var(--on-yellow);
-    background: #fff;
-    border-radius: var(--round);
-    font-weight: 500;
-    line-height: 1.35;
-  }
-
-  .did-you-mean {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 0.55rem;
-  }
-
-  .problem :is(a, button) {
-    padding: 0.45rem 0.8rem 0.35rem;
-    color: #fff;
-    font-weight: 700;
-    line-height: 1.3;
-    text-decoration: none;
-    background: var(--guide);
-    border: 0;
-    border-radius: 0.35rem;
-  }
-
-  .problem :is(a, button):hover {
-    background: var(--guide-deep);
-  }
-
-  .problem :is(a, button):focus-visible {
-    outline: 3px solid var(--service);
-  }
-
-  .more {
-    margin-top: 0.35rem;
-    font-size: 0.9375rem;
-  }
-
-  .more summary {
-    width: fit-content;
-    padding-block: 0.3rem 0.2rem;
-    font-size: 0.875rem;
-    cursor: pointer;
-    text-decoration: underline;
-    text-decoration-color: rgb(255 255 255 / 0.5);
-    text-underline-offset: 0.2em;
-  }
-
-  .more label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-block: 0.25rem;
-  }
-
-  .more input {
-    width: 5.5rem;
-    padding: 0.4rem 0.6rem 0.3rem;
-    text-align: right;
-    background: rgb(255 255 255 / 0.12);
-    border: 1px solid rgb(255 255 255 / 0.62);
-    border-radius: 0.35rem;
-  }
-
-  .more input::placeholder {
-    color: rgb(255 255 255 / 0.78);
-  }
-
-  /* The yellow panel along the bottom of a sign, where the real ones say EXIT ONLY. */
-  .exit-only {
-    display: block;
-    width: calc(100% + 0.75rem);
-    min-height: 2.75rem;
-    margin: 0.45rem -0.375rem 0;
-    padding: 0.55rem 1rem 0.4rem;
-    color: var(--on-yellow);
-    font-size: 1.125rem;
-    font-weight: 800;
-    line-height: 1.3;
-    background: var(--yellow);
-    border: 0;
-    border-radius: 0.55rem;
-  }
-
-  .exit-only:hover {
-    background: #ffdc3d;
-  }
-
-  .exit-only:active {
-    background: #f0c400;
-  }
-
-  [aria-busy="true"] .exit-only {
-    cursor: progress;
-    background: repeating-linear-gradient(-55deg, var(--yellow) 0 14px, #ffe066 14px 28px);
-    background-size: 200% 100%;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    [aria-busy="true"] .exit-only {
-      animation: along 1.4s linear infinite;
-    }
-
-    @keyframes along {
-      to {
-        background-position-x: -68.4px;
-      }
-    }
-  }
-
-  /* What is still there from the last trip steps back, unless the next one is there at once. */
-  :is(.total, .stops, .stage > *) {
-    transition: opacity 0.2s 0.15s;
-  }
-
-  [aria-busy="true"] :is(.total, .stops, .stage > *) {
-    opacity: 0.45;
-  }
-
-  /* The blue square that says fuel is at this exit. The same one on the map, chart and list. */
-  .service-sign {
-    --size: 1.875rem;
-    display: grid;
-    place-items: center;
-    width: var(--size);
-    height: var(--size);
-    padding: 0.1em 0 0;
-    color: #fff;
-    font-size: calc(var(--size) * 0.54);
-    font-style: normal;
-    font-weight: 800;
-    line-height: 1;
-    background: var(--service);
-    border: 2px solid #fff;
-    border-radius: 0.4rem;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
-    transition: width 0.15s, height 0.15s, font-size 0.15s;
-  }
-
-  /* A stop at an average price, where the list has no station. */
-  .service-sign.guess {
-    color: var(--link);
-    background: var(--card);
-    border: 2px dashed var(--link);
-  }
-
-  .service-sign:is(.on, .peek, button:hover) {
-    --size: 2.25rem;
-  }
-
-  .service-sign.on {
-    z-index: 2;
-    outline: 3px solid var(--ink);
-  }
-
-  .exit {
-    display: inline-block;
-    padding: 0.18rem 0.4rem 0.08rem;
-    color: #fff;
-    font-size: 0.8125rem;
-    font-style: normal;
-    font-weight: 700;
-    line-height: 1.15;
-    background: var(--guide);
-    border-radius: 0.25rem;
-  }
-
-  @media (width < 40rem) {
-    .lead {
-      max-width: calc(100% - 9.5rem);
-      font-size: 1.1875rem;
-    }
-
-    .guide-sign .tab {
-      padding-inline: 0.75rem;
-      font-size: 0.8125rem;
-    }
-
-    .field input {
-      min-height: 2.75rem;
-    }
-  }
+.hero {
+  position: relative;
+  display: grid;
+  grid-template: "bar bar" auto "say plan" auto "road road" minmax(18rem, 1fr) / minmax(0, 1.25fr) minmax(0, 1fr);
+  min-height: 100svh;
+  background: var(--sign);
+  overflow: clip;
 }
-
-@layer trip {
-  .total {
-    padding-top: 1rem;
-  }
-
-  h1 {
-    font-size: 1.0625rem;
-  }
-
-  .dollars {
-    margin-block: 0.25rem 0.05rem;
-    font-size: 3.5rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.02em;
-    font-variant-numeric: proportional-nums;
-    font-kerning: none; /* it tucks the decimal point under a 7 */
-  }
-
-  .dollars small {
-    font-size: 1.25rem;
-    letter-spacing: 0;
-  }
-
-  .adds-up {
-    color: var(--quiet);
-    font-size: 0.9375rem;
-    line-height: 1.4;
-  }
-
-  .note {
-    margin-top: 0.6rem;
-    padding: 0.6rem 0.85rem 0.5rem;
-    background: var(--alarm);
-    border-radius: var(--round);
-    font-size: 0.9375rem;
-    line-height: 1.4;
-  }
-
-  .options {
-    margin-top: 1.5rem;
-  }
-
-  .options ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(3.65rem, 1fr));
-    gap: 0.35rem;
-    margin-top: 0.7rem;
-  }
-
-  .options a {
-    display: block;
-    padding: 0.5rem 0.2rem 0.35rem;
-    color: inherit;
-    font-size: 0.875rem;
-    line-height: 1.3;
-    text-align: center;
-    text-decoration: none;
-    background: var(--card);
-    border: 1px solid var(--rule);
-    border-radius: var(--round);
-  }
-
-  .options b {
-    display: block;
-    font-size: 1.125rem;
-    font-weight: 800;
-  }
-
-  .options a:hover {
-    border-color: var(--quiet);
-  }
-
-  .options [aria-current] {
-    color: var(--on-yellow);
-    background: var(--yellow);
-    border-color: var(--yellow);
-  }
-
-  :is(.options p, .took, .examples) {
-    color: var(--quiet);
-    font-size: 0.875rem;
-    line-height: 1.5;
-  }
-
-  .took {
-    margin-top: 1.5rem;
-  }
-
-  .ask .examples {
-    margin-top: 0.85rem;
-  }
-
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.9rem;
-    align-items: center;
-    margin-top: 0.9rem;
-    font-size: 0.9375rem;
-  }
-
-  .tools button {
-    padding: 0.55rem 0.9rem 0.45rem;
-    color: #fff;
-    font-weight: 700;
-    line-height: 1.3;
-    background: var(--service);
-    border: 1.5px solid var(--service);
-    border-radius: 0.4rem;
-  }
-
-  .tools button:hover {
-    background: #083c7d;
-  }
-
-  .tools button + button {
-    color: var(--link);
-    background: none;
-    border-color: currentcolor;
-  }
-
-  .tools button + button:hover {
-    background: color-mix(in oklab, var(--link) 12%, transparent);
-  }
-
-  .tools a {
-    padding-block: 0.4rem 0.3rem;
-  }
-
-  .sheet-to-copy {
-    max-height: 20rem;
-    margin-top: 0.9rem;
-    padding: 0.9rem 1rem;
-    overflow: auto;
-    font: inherit;
-    font-size: 0.875rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    background: var(--card);
-    border: 1px solid var(--rule);
-    border-radius: var(--round);
-  }
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: clamp(.8rem, 2vw, 2rem);
+  padding: 1rem var(--side);
+  z-index: 5;
 }
+.logo svg { width: 3.6rem; height: 3.6rem; }
+.logo path, .post svg path { fill: var(--sign); }
+.logo path:first-child, .post svg path:first-child { fill: var(--tar); }
+.logo path + path, .post svg path + path { stroke: none; }
+.logo text, .post svg text { font-size: 17px; font-weight: 900; letter-spacing: -.01em; text-anchor: middle; fill: var(--tar); }
+nav { display: flex; gap: clamp(.9rem, 1.6vw, 1.6rem); margin-left: auto; font-weight: 700; font-size: .98rem; white-space: nowrap; }
+nav a { text-decoration: none; padding: .4rem 0; }
+nav a:hover, nav [aria-current] { text-decoration: underline; }
 
-/* The stops, on a strip of the map: the same line with the same signs, from top to bottom. */
-@layer strip {
-  .stops {
-    padding-top: 1rem;
-  }
+.ask { display: flex; align-items: stretch; height: 3.1rem; background: var(--tar); color: #fff; border-radius: .55rem; font-weight: 600; }
+.field { position: relative; display: flex; align-items: center; }
+.field label { padding-left: 1rem; color: #a9a9a9; font-size: .88rem; }
+.field input { width: clamp(8rem, 13.5vw, 13rem); height: 100%; padding: 0 .5rem; border: 0; background: none; text-overflow: ellipsis; font-weight: 700; }
+.field input::placeholder { color: #9a9a9a; font-weight: 500; }
+.field input:focus-visible, .more input:focus-visible { outline: 3px solid var(--paper); outline-offset: -3px; }
+.field input[aria-invalid] { color: var(--sign); text-decoration: underline wavy; text-underline-offset: .3em; }
+.swap { width: 2.4rem; color: #a9a9a9; }
+.swap:hover { color: var(--sign); }
+.swap svg { width: 1.25rem; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.go { margin: .3rem; padding: 0 1.2rem; border-radius: .35rem; background: var(--sign); color: var(--tar); font-weight: 800; white-space: nowrap; }
+.go:hover { background: var(--paper); }
+.ask :focus-visible { outline-color: var(--paper); }
+.more { position: relative; display: flex; align-items: center; }
+.more summary { display: flex; align-items: center; height: 100%; padding: 0 .9rem; color: #a9a9a9; cursor: pointer; list-style: none; font-size: .95rem; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::after { content: ""; width: .42em; height: .42em; margin: -.2em 0 0 .5em; border: solid; border-width: 0 2px 2px 0; rotate: 45deg; }
+.more summary:hover, .more[open] summary { color: #fff; }
+.more > div { position: absolute; top: calc(100% + .5rem); right: 0; width: 22rem; padding: 1.1rem; display: grid; gap: .7rem; background: var(--tar); border-radius: .55rem; }
+.more label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-weight: 500; font-size: .98rem; }
+.more input { width: 5.2rem; padding: .45rem .6rem; border: 0; border-radius: .3rem; background: #333; }
+.more input::placeholder { color: #b5b5b5; }
+.places { position: absolute; top: calc(100% + .5rem); left: 0; min-width: 17rem; padding: .35rem; background: var(--tar); border-radius: .55rem; z-index: 6; }
+.places li { padding: .5rem .7rem; border-radius: .3rem; cursor: pointer; }
+.places li:hover, .places [aria-selected="true"] { background: var(--sign); color: var(--tar); }
+p.places { padding: .8rem 1rem; font-weight: 500; }
 
-  .stops h2 {
-    font-size: 1.0625rem;
-    font-weight: 800;
-  }
-
-  .strip {
-    --road: 1.875rem;
-    --text: calc(var(--road) + 0.8rem);
-    --hairline: linear-gradient(var(--rule) 0 0) var(--text) 0 / 100% 1px no-repeat;
-    position: relative;
-    margin-top: 0.35rem;
-  }
-
-  .strip::before {
-    content: "";
-    position: absolute;
-    inset: 1rem auto 1rem calc(var(--road) / 2 - 6px);
-    width: 12px;
-    background: linear-gradient(
-      90deg,
-      var(--yellow) 4.75px,
-      var(--on-yellow) 4.75px 7.25px,
-      var(--yellow) 7.25px
-    );
-  }
-
-  .strip li,
-  .strip .end:last-child {
-    background: var(--hairline);
-  }
-
-  .end {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0 1rem;
-    min-height: 2rem;
-    padding: 0.2rem 0 0 var(--text);
-    line-height: 1.35;
-  }
-
-  .end::before {
-    content: "";
-    position: absolute;
-    left: calc(var(--road) / 2 - 0.5rem);
-    width: 1rem;
-    height: 1rem;
-    background: var(--on-yellow);
-    border: 3px solid #fff;
-    border-radius: 50%;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
-    translate: 0 -0.1rem;
-  }
-
-  .end span {
-    color: var(--quiet);
-    font-size: 0.875rem;
-  }
-
-  .strip summary {
-    position: relative;
-    display: grid;
-    grid-template-columns: var(--road) minmax(0, 1fr) auto 0.5rem;
-    gap: 0.8rem;
-    align-items: center;
-    padding-block: 0.35rem 0.15rem;
-    line-height: 1.35;
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .strip summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .strip summary::after {
-    content: "";
-    width: 0.45rem;
-    height: 0.45rem;
-    border: solid var(--quiet);
-    border-width: 0 1.5px 1.5px 0;
-    rotate: 45deg;
-    translate: 0 -0.2rem;
-  }
-
-  .strip [open] summary::after {
-    rotate: 225deg;
-    translate: 0 0.05rem;
-  }
-
-  .strip .service-sign {
-    margin: calc((var(--road) - var(--size)) / 2);
-  }
-
-  .strip summary b {
-    display: block;
-    font-weight: 700;
-  }
-
-  .strip summary :is(.where, .pays) > span {
-    color: var(--quiet);
-    font-size: 0.875rem;
-  }
-
-  .strip summary:hover .where b {
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
-  }
-
-  .pays {
-    text-align: right;
-  }
-
-  .pays b {
-    font-size: 1.125rem;
-    line-height: 1.2;
-  }
-
-  .pays small {
-    font-size: 0.8125rem;
-    font-weight: 500;
-  }
-
-  .reason {
-    display: grid;
-    gap: 0.4rem;
-    padding: 0.1rem 0 0.8rem var(--text);
-    font-size: 0.9375rem;
-    line-height: 1.45;
-  }
-
-  .reason p + p {
-    color: var(--quiet);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .strip {
-      interpolate-size: allow-keywords;
-    }
-
-    .strip details::details-content {
-      block-size: 0;
-      overflow: clip;
-      transition: block-size 0.25s var(--ease), content-visibility 0.25s allow-discrete;
-    }
-
-    .strip details[open]::details-content {
-      block-size: auto;
-    }
-  }
+.say { grid-area: say; padding: clamp(.6rem, 2.6vh, 2.4rem) 0 0 var(--side); z-index: 3; }
+h1 {
+  --most: calc(56vw / var(--longest, 16) / .5);
+  --size: clamp(3rem, min(var(--most), 7.7vw, 13vh), 8.6rem);
+  font-size: var(--size);
+  min-height: calc(1.72 * var(--size));
+  line-height: .86;
+  outline: 0;
 }
-
-@layer stage {
-  .view {
-    position: relative;
-    height: min(18rem, 46svh);
-    margin-top: 1.1rem;
-  }
-
-  .map {
-    container-type: size;
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    padding: 3rem 1.4rem 2.75rem; /* room for the names at the two ends */
-    overflow: hidden;
-    background: var(--water);
-
-    &:not(:has(.end-of-road)) {
-      padding: 0.5rem; /* the whole country, without a trip on it */
-    }
-  }
-
-  .chart {
-    margin-top: 1.75rem;
-  }
-
-  @media (width >= 64rem) {
-    .stage {
-      position: sticky;
-      top: 0;
-      display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
-      height: 100dvh;
-      min-height: 38rem;
-      background: var(--card);
-      border-left: 1px solid var(--rule);
-    }
-
-    .view {
-      height: auto;
-      margin: 0;
-    }
-
-    .map {
-      padding: 3.75rem 4rem 4.25rem;
-    }
-
-    .chart {
-      margin: 0;
-    }
-  }
-
-  /* --- The map that this server draws, and the signs on it --- */
-  .frame {
-    container-type: inline-size;
-    position: relative;
-    isolation: isolate; /* its signs stay under the interactive map */
-    width: min(100cqw, 100cqh * var(--ratio));
-    aspect-ratio: var(--ratio);
-  }
-
-  .atlas {
-    --bigger: 1;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-    text-anchor: middle;
-  }
-
-  .land {
-    fill: var(--land);
-  }
-
-  .borders {
-    fill: none;
-    stroke: var(--border);
-    vector-effect: non-scaling-stroke;
-  }
-
-  .route {
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .route.marker {
-    stroke: var(--yellow);
-    stroke-width: 12px;
-  }
-
-  .route.line {
-    stroke: var(--on-yellow);
-    stroke-width: 2.2px;
-  }
-
-  .state {
-    fill: var(--quiet);
-    font-size: calc(14px * var(--bigger));
-    font-weight: 600;
-    opacity: 0.8;
-  }
-
-  .frame > :is(.end-of-road, .service-sign) {
-    position: absolute;
-    translate: -50% -50%;
-  }
-
-  /* Pushed along the road if it would cover the dot at the end of it. */
-  .frame > .service-sign {
-    --push: max(0px, 1.9rem - var(--far, 100) * 1cqw);
-    translate: calc(-50% + var(--x, 0) * var(--push)) calc(-50% + var(--y, 0) * var(--push));
-  }
-
-  .end-of-road {
-    width: 1rem;
-    height: 1rem;
-    background: var(--on-yellow);
-    border: 3px solid #fff;
-    border-radius: 50%;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
-    pointer-events: none;
-  }
-
-  .end-of-road span {
-    position: absolute;
-    bottom: calc(100% + 0.8rem); /* clear of a fuel stop right next to it */
-    left: -0.75rem;
-    padding: 0.2rem 0.5rem 0.1rem;
-    color: var(--ink);
-    font-size: 0.875rem;
-    font-style: normal;
-    font-weight: 700;
-    line-height: 1.3;
-    white-space: nowrap;
-    background: var(--card);
-    border-radius: 0.35rem;
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  }
-
-  .end-of-road.south span {
-    top: calc(100% + 0.8rem);
-    bottom: auto;
-  }
-
-  .end-of-road.east span {
-    right: -0.75rem;
-    left: auto;
-  }
-
-  @media (width < 40rem) {
-    .atlas {
-      --bigger: 2.4;
-    }
-
-    .view .service-sign {
-      --size: 1.625rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      stroke-dasharray: 1;
-      animation: draw 1.5s 0.15s var(--ease) backwards;
-    }
-
-    .frame > .service-sign {
-      animation: arrive 0.25s calc(0.3s + 1s * var(--along)) backwards;
-    }
-
-    @keyframes draw {
-      from {
-        stroke-dashoffset: 1;
-      }
-    }
-
-    @keyframes arrive {
-      from {
-        opacity: 0;
-      }
-    }
-  }
-
-  /* --- The interactive one, which fades in on top --- */
-  .map > .live {
-    position: absolute !important;
-    inset: 0;
-    visibility: hidden;
-    opacity: 0;
-    transition: opacity 0.4s;
-  }
-
-  .map > .live.ready {
-    visibility: visible;
-    opacity: 1;
-  }
-
-  .map canvas:focus-visible {
-    outline-offset: -4px;
-  }
-
-  .whole-trip {
-    position: absolute;
-    z-index: 4;
-    bottom: 1rem;
-    left: 50%;
-    padding: 0.6rem 1.1rem 0.5rem;
-    color: #fff;
-    font-weight: 700;
-    line-height: 1.3;
-    background: var(--guide);
-    border: 2px solid #fff;
-    border-radius: 0.55rem;
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.35);
-    translate: -50% 0;
-  }
-
-  .whole-trip:hover {
-    background: var(--guide-deep);
-  }
-
-  /* --- Driving it --- */
-  .truck {
-    width: 1.75rem;
-    pointer-events: none;
-    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
-  }
-
-  .truck svg {
-    display: block;
-    fill: #fff;
-    stroke: var(--on-yellow);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-  }
-
-  .truck .cabin {
-    fill: var(--guide);
-  }
-
-  .truck .glass {
-    fill: #c8dbe0;
-    stroke: none;
-  }
-
-  .truck .hitch {
-    fill: var(--on-yellow);
-  }
-
-  /* On the map, a sign stands next to the road while the truck goes by. */
-  .live .service-sign {
-    transition: translate 0.4s var(--ease), width 0.15s, height 0.15s, font-size 0.15s;
-  }
-
-  .view:has(.truck) .live .service-sign {
-    translate: 1.9rem -0.7rem;
-  }
-
-  /* Another sign: what a driver sees on the dashboard, with the yellow panel to press. */
-  .cab {
-    position: absolute;
-    z-index: 4;
-    padding: 0.3rem;
-    color: #fff;
-    background: var(--guide);
-    border-radius: 0.8rem;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 22px -10px rgb(0 0 0 / 0.55);
-  }
-
-  /* Whichever corner the road is not in. */
-  .cab {
-    top: 1rem;
-    left: 1rem;
-  }
-
-  .cab.low {
-    top: auto;
-    bottom: 1rem;
-  }
-
-  .cab.right {
-    right: 1rem;
-    left: auto;
-  }
-
-  .cab button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    width: 100%;
-    min-height: 2.75rem;
-    padding: 0.45rem 1.1rem 0.35rem 0.9rem;
-    color: var(--on-yellow);
-    font-size: 1.0625rem;
-    font-weight: 800;
-    line-height: 1.3;
-    background: var(--yellow);
-    border: 0;
-    border-radius: 0.55rem;
-  }
-
-  .cab button:hover {
-    background: #ffdc3d;
-  }
-
-  .cab button:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: -5px;
-  }
-
-  .cab svg {
-    width: 1rem;
-    fill: currentcolor;
-    translate: 0 -0.05rem;
-  }
-
-  .cab .driving .play,
-  .cab button:not(.driving) .pause {
-    display: none;
-  }
-
-  .dash {
-    width: 13.5rem;
-    padding: 0.65rem 0.8rem 0.7rem;
-    line-height: 1.25;
-  }
-
-  .dash .place {
-    overflow: hidden;
-    font-size: 1.375rem;
-    font-weight: 800;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .so-far {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-top: 0.1rem;
-    font-weight: 500;
-  }
-
-  .so-far b {
-    font-size: 1.375rem;
-    font-weight: 800;
-  }
-
-  .gauge {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin-top: 0.35rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-  }
-
-  .gauge i {
-    flex: 1;
-    height: 0.5rem;
-    margin-bottom: 0.1rem;
-    background: linear-gradient(var(--yellow) 0 0) 0 / calc(100% * var(--full)) no-repeat
-      rgb(255 255 255 / 0.28);
-    border-radius: 0.25rem;
-  }
-
-  .gauge .left {
-    min-width: 3.6rem;
-    text-align: right;
-  }
-
-  @media (width < 40rem) {
-    .cab {
-      top: 0.6rem;
-      left: 0.6rem;
-    }
-
-    .cab.low {
-      bottom: 0.6rem;
-    }
-
-    .cab.right {
-      right: 0.6rem;
-    }
-
-    /* During a drive, a strip along the edge, so that the truck stays in view. */
-    .cab:has(.dash:not([hidden])) {
-      right: 0.6rem;
-      left: 0.6rem;
-      display: flex;
-    }
-
-    .cab .dash:not([hidden]) {
-      flex: 1;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0 0.9rem;
-      align-items: baseline;
-      padding: 0.3rem 0.7rem 0.25rem;
-    }
-
-    .so-far {
-      display: contents;
-    }
-
-    .so-far b {
-      grid-area: 1 / 2;
-      text-align: right;
-    }
-
-    .dash .place,
-    .so-far b {
-      font-size: 1.125rem;
-    }
-
-    .gauge {
-      width: 10rem;
-      margin: 0;
-    }
-
-    .cab:not(.right) .dash:not([hidden]) {
-      order: 1; /* the button stays under the thumb that pressed it */
-    }
-
-    .dash:not([hidden]) + button {
-      width: 3.25rem;
-      padding-inline: 0;
-    }
-
-    .dash:not([hidden]) + button span {
-      position: absolute;
-      clip-path: inset(50%);
-    }
-  }
-
-  /* --- The road straightened out --- */
-  .chart {
-    --gutter: 3.1rem;
-    padding: 1rem var(--side) 0.85rem;
-    background: var(--card);
-    border-block: 1px solid var(--rule);
-  }
-
-  @media (width >= 64rem) {
-    .chart {
-      border-bottom: 0;
-    }
-  }
-
-  .chart h2 {
-    font-size: 1.0625rem;
-    font-weight: 800;
-  }
-
-  .chart figcaption {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.9rem;
-  }
-
-  .chart figcaption p {
-    color: var(--quiet);
-    font-size: 0.875rem;
-  }
-
-  .along {
-    position: relative;
-    margin: 0.9rem 0 0 var(--gutter);
-  }
-
-  .plot,
-  .tank,
-  .states,
-  .miles {
-    position: relative;
-  }
-
-  .plot {
-    height: clamp(7rem, 16svh, 11rem);
-    cursor: crosshair;
-    touch-action: pan-y;
-  }
-
-  .plot.bare {
-    height: 2.75rem;
-    cursor: auto;
-  }
-
-  .plot svg,
-  .tank svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .price {
-    position: absolute;
-    inset-inline: calc(-1 * var(--gutter)) 0;
-    height: 0;
-    color: var(--quiet);
-    font-size: 0.8125rem;
-    line-height: 0;
-  }
-
-  .price::after {
-    content: "";
-    position: absolute;
-    inset-inline: var(--gutter) 0;
-    height: 1px;
-    background: var(--rule);
-  }
-
-  .dots {
-    fill: none;
-    stroke: var(--dot);
-    stroke-width: 5px;
-    stroke-linecap: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .dots.lit {
-    stroke: var(--ink);
-    stroke-width: 6px;
-  }
-
-  .plot .lit-up {
-    clip-path: inset(-10% calc(100% - var(--to) + 0.2%) -10% calc(var(--from) - 0.4%));
-  }
-
-  .within {
-    position: absolute;
-    inset: -0.35rem auto 0 var(--from);
-    width: calc(var(--to) - var(--from));
-    background: color-mix(in oklab, var(--yellow) 26%, transparent);
-    border-right: 2px dashed color-mix(in oklab, var(--yellow) 70%, var(--ink));
-    transition: inset 0.35s var(--ease), width 0.35s var(--ease);
-  }
-
-  /* Where the truck is during a drive. */
-  .now {
-    position: absolute;
-    inset: -0.35rem auto 1.3rem var(--from);
-    border-left: 2px solid var(--ink);
-    translate: -50% 0;
-    pointer-events: none;
-  }
-
-  .along:has(> .now:not([hidden])) .within {
-    transition: none; /* it moves with every frame already */
-  }
-
-  .plot .service-sign {
-    --size: 1.625rem;
-    position: absolute;
-    z-index: 1;
-    translate: -50% 50%;
-  }
-
-  .plot .service-sign:is(.on, .peek, :hover) {
-    --size: 1.95rem;
-    z-index: 2;
-  }
-
-  /* A finger needs more to aim at than the sign shows. */
-  .plot .service-sign::after {
-    content: "";
-    position: absolute;
-    inset: -0.5rem;
-  }
-
-  .here {
-    position: absolute;
-    z-index: 3;
-    width: 0.75rem;
-    height: 0.75rem;
-    background: var(--yellow);
-    border: 2px solid var(--on-yellow);
-    border-radius: 50%;
-    pointer-events: none;
-    translate: -50% 50%;
-  }
-
-  .tip {
-    position: absolute;
-    z-index: 4;
-    width: max-content;
-    max-width: 16rem;
-    padding: 0.45rem 0.65rem 0.35rem;
-    font-size: 0.875rem;
-    line-height: 1.35;
-    background: var(--card);
-    border-radius: var(--round);
-    box-shadow: 0 0 0 1px var(--rule), 0 8px 22px -8px rgb(0 0 0 / 0.45);
-    pointer-events: none;
-    translate: calc(-1 * var(--left)) calc(-100% - 0.9rem);
-  }
-
-  .tip b {
-    display: block;
-    font-size: 1.0625rem;
-  }
-
-  .states {
-    height: 1.2rem;
-    margin-top: 0.45rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 1.35rem;
-    text-align: center;
-  }
-
-  .states span {
-    position: absolute;
-    height: 100%;
-    container-type: inline-size;
-    background: var(--land);
-    border-right: 1.5px solid var(--card);
-  }
-
-  .states b {
-    margin-inline: -0.5rem;
-  }
-
-  @media (width < 40rem) {
-    .states {
-      font-size: 0.6875rem;
-    }
-  }
-
-  @container (width < 0.85rem) {
-    .states b {
-      display: none;
-    }
-  }
-
-  .tank {
-    height: 2.6rem;
-    margin-top: 0.4rem;
-  }
-
-  .level {
-    position: absolute;
-    top: 0;
-    left: calc(-1 * var(--gutter));
-    color: var(--quiet);
-    font-size: 0.8125rem;
-    line-height: 1;
-  }
-
-  .level + .level {
-    top: auto;
-    bottom: 0;
-  }
-
-  .tank .fuel {
-    fill: color-mix(in oklab, var(--yellow) 55%, var(--card));
-  }
-
-  .tank .line {
-    fill: none;
-    stroke: var(--ink);
-    stroke-width: 1.5px;
-    stroke-linejoin: round;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .miles {
-    height: 1.3rem;
-    color: var(--quiet);
-    font-size: 0.8125rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  .miles span {
-    position: absolute;
-    top: 0.35rem;
-    line-height: 1;
-  }
-
-  .miles .mark {
-    translate: -50% 0;
-  }
-
-  .aside {
-    margin-top: 0.6rem;
-    font-size: 0.9375rem;
-    line-height: 1.45;
-  }
+h1 span { display: block; }
+.on-the-road h1 { font-size: calc(var(--size) * .655); }
+.on-the-road .dollars { min-width: 3.9em; }
+
+.total { min-height: calc(2 * 1.35 * 1.0625rem + .8rem); display: flex; align-items: baseline; gap: 1.1rem; max-width: 43rem; margin-top: clamp(1rem, 2.6vh, 1.8rem); font-weight: 550; line-height: 1.35; }
+.dollars { font-size: clamp(2.2rem, 3.4vw, 3.3rem); font-weight: 900; letter-spacing: -.045em; line-height: 1; white-space: nowrap; }
+.dollars small { font-size: .5em; letter-spacing: -.02em; }
+.note { max-width: 40rem; margin-top: .6rem; font-size: .98rem; font-weight: 600; }
+.syed { max-width: 35rem; margin-top: .9rem; }
+.syed a { font-weight: 700; white-space: nowrap; }
+.plan { grid-area: plan; position: relative; align-self: start; justify-self: end; width: min(91% - var(--side), 21rem * var(--ratio)); margin: clamp(.8rem, 4vh, 3rem) calc(var(--side) + .6rem) 0 0; z-index: 2; }
+.atlas { width: 100%; height: auto; overflow: visible; }
+.atlas .land { fill: var(--sun); }
+.atlas .borders { fill: none; stroke: var(--tar); stroke-opacity: .3; stroke-width: calc(1.500px * var(--unit)); stroke-linejoin: round; }
+.atlas .route { fill: none; stroke: var(--tar); stroke-width: calc(8px * var(--unit)); stroke-linejoin: round; stroke-linecap: round; }
+.atlas .driven { display: none; stroke-dasharray: var(--driven, 1) 2; stroke-linecap: butt; }
+.on-the-road .atlas .line { stroke-opacity: .28; }
+.on-the-road .atlas .driven { display: inline; }
+.me-here { position: absolute; z-index: 3; width: 1.5rem; height: 1.5rem; translate: -50% -50%; border-radius: 50%; background: #d8232a; border: 4px solid #fff; box-shadow: 0 0 0 3px var(--tar); }
+.atlas .state { display: none; }
+
+/* --- The road, whose height is the price of a gallon ----------------------------------------- */
+
+.road { grid-area: road; position: relative; --truck: clamp(8.5rem, 14vw, 13rem); }
+.ground { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(transparent 20%, var(--tar) 20%); }
+.ground svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ground path { vector-effect: non-scaling-stroke; fill: none; }
+.ground .asphalt { stroke: var(--asphalt); stroke-width: 60px; }
+.lane { transform: translateY(15px); }
+.lane path { stroke: var(--sign); stroke-width: 2.5px; stroke-dasharray: 22 18; }
+.ground .sky { fill: var(--sign); }
+.ground .price { stroke: var(--tar); stroke-opacity: .22; stroke-width: 1px; stroke-dasharray: 2 5; }
+.ground .dots { stroke: var(--tar); stroke-width: 4.5px; stroke-linecap: round; }
+.ground span.price { position: absolute; padding: 0 .4rem 0 0; background: var(--sign); font-size: .8rem; font-weight: 700; translate: 0 50%; }
+span.price.left { left: var(--side); } span.price.right { right: var(--side); }
+.earth { transform: translateY(30px); }
+.earth path { fill: var(--tar) !important; }
+.closed { position: absolute; inset-block: 0; background: repeating-linear-gradient(-45deg, var(--sign) 0 12px, var(--tar) 12px 24px); }
+.no-prices { position: absolute; container-type: inline-size; height: 1.2rem; margin-bottom: -3.7rem; font-size: .8rem; font-weight: 600; text-align: center; color: #bdbdbd; white-space: nowrap; }
+.no-prices span { display: none; }
+@container (min-width: 6.4rem) { .no-prices span { display: inline; } }
+.states { position: absolute; inset: auto 0 0; height: 2.6rem; font-size: .88rem; font-weight: 600; color: #bdbdbd; }
+.states span { position: absolute; bottom: .9rem; container-type: inline-size; height: 1.3rem; border-left: 1px solid #555; }
+.states b { display: none; padding-left: .5rem; font-weight: 600; white-space: nowrap; }
+@container (min-width: 6.6rem) { .states .name { display: block; } }
+@container (min-width: 2.1rem) and (max-width: 6.599rem) { .states .code { display: block; } }
+
+.key { position: absolute; right: var(--side); bottom: 100%; max-width: 21rem; font-size: .92rem; font-weight: 600; line-height: 1.35; text-align: right; text-wrap: balance; }
+.post { position: absolute; z-index: 1; width: 3px; height: 2.1rem; margin-left: -1.5px; background: var(--tar); text-decoration: none; }
+.post b { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: .2rem .5rem; border-radius: .25rem; background: var(--tar); color: #fff; font-size: .98rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+.post.last b { translate: -86% 0; }
+.post.first b { translate: -14% 0; }
+.post:hover, .post:focus-visible { z-index: 4; }
+.post:hover b { color: var(--sign); }
+.post.dip { height: calc(var(--truck) * .62 + 1.1rem); }
+.post.dip svg { position: absolute; left: 50%; bottom: calc(100% + 1.55rem); width: 4.6rem; height: 4.6rem; translate: -50% 0; }
+.truck { position: absolute; z-index: 2; width: var(--truck); translate: -52.7% 0; rotate: var(--lean, 0deg); transform-origin: 52.7% 100%; margin-bottom: -2px; }
+.wheel { rotate: var(--turn, 0rad); }
+.road { cursor: grab; touch-action: pan-y; user-select: none; }
+.road:focus-visible { outline-offset: -6px; }
+.road.held { cursor: grabbing; }
+.town { position: absolute; bottom: 3rem; translate: -50% 0; color: #fff; font-weight: 800; }
+.tip { position: absolute; z-index: 6; max-width: 17rem; padding: .45rem .7rem; border-radius: .35rem; background: var(--tar); color: #fff; font-size: .9rem; line-height: 1.3; pointer-events: none; transform: translate(var(--x, -50%), calc(-100% - .7rem)); width: max-content; }
+.tip b { color: var(--sign); font-weight: 800; }
+@media (prefers-reduced-motion: no-preference) {
+  /* The page opens with an empty truck in the dip, and it fills up. */
+  .road:not(.driven) #in-the-tank rect { animation: fill-up 1.5s .7s cubic-bezier(.3, 0, .2, 1) backwards; }
+  @keyframes fill-up { from { transform: translateY(92px); } }
+  .post.on b { animation: ring .5s; }
+  @keyframes ring { 40% { scale: 1.25; } }
 }
-
-@layer log {
-  .driver {
-    max-width: 66rem;
-    margin-inline: auto;
-    padding: 0 1.25rem 4rem;
-  }
-
-  .driver h1 {
-    margin-top: 2.5rem;
-    font-size: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
-    font-weight: 800;
-    line-height: 1.02;
-    letter-spacing: -0.03em;
-  }
-
-  .driver .lead {
-    max-width: 36rem;
-    margin-top: 0.9rem;
-    font-size: 1.1875rem;
-    font-weight: 400;
-    line-height: 1.45;
-    letter-spacing: 0;
-  }
-
-  .open-to {
-    max-width: 46rem;
-    margin-top: 0.8rem;
-    font-weight: 700;
-  }
-
-  .sheet {
-    --line: color-mix(in oklab, var(--guide) 55%, var(--card));
-    --pen: light-dark(#1c3fa8, #a9c4ff);
-    margin-top: 2rem;
-    padding: clamp(1rem, 3vw, 2.25rem);
-    background: var(--card);
-    border-radius: 0.75rem;
-    box-shadow: 0 0 0 1px var(--rule), 0 18px 40px -28px rgb(0 0 0 / 0.5);
-  }
-
-  .heading {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.75rem 2rem;
-  }
-
-  .heading div {
-    display: flex;
-    flex-direction: column-reverse;
-  }
-
-  .heading dt {
-    padding-top: 0.3rem;
-    color: var(--quiet);
-    font-size: 0.8125rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .heading dd {
-    color: var(--pen);
-    font-size: 1.25rem;
-    font-weight: 700;
-    line-height: 1.3;
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: 5rem minmax(0, 1fr);
-    margin-top: 2rem;
-  }
-
-  .ticks {
-    position: relative;
-    grid-column: 2;
-    height: 1.4rem;
-    font-size: 0.9375rem;
-    font-weight: 700;
-  }
-
-  .ticks span {
-    position: absolute;
-    translate: -50% 0;
-  }
-
-  .ticks span:last-child {
-    translate: -20% 0;
-  }
-
-  .rows {
-    display: grid;
-    font-size: 0.9375rem;
-  }
-
-  .rows span {
-    display: grid;
-    align-items: center;
-    padding-top: 0.15rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .rows span:last-child {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .paper {
-    position: relative;
-    height: 12rem;
-  }
-
-  .paper svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .paper path {
-    fill: none;
-    stroke: var(--line);
-    shape-rendering: crispedges;
-    vector-effect: non-scaling-stroke;
-  }
-
-  .paper .pen path {
-    stroke: var(--pen);
-    stroke-width: 4px;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    shape-rendering: auto;
-  }
-
-  .paper .now {
-    position: absolute;
-    top: 87.5%;
-    left: 100%;
-    width: 1rem;
-    height: 1rem;
-    background: var(--yellow);
-    border: 3px solid var(--pen);
-    border-radius: 50%;
-    translate: -50% -50%;
-  }
-
-  @media (max-width: 40rem) {
-    .quarters {
-      display: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .paper .pen {
-      animation: pen 2.2s 0.2s cubic-bezier(0.45, 0.05, 0.35, 1) backwards;
-    }
-
-    @keyframes pen {
-      from {
-        clip-path: inset(-5% 100% -5% -1%);
-      }
-
-      to {
-        clip-path: inset(-5% -1% -5% -1%);
-      }
-    }
-  }
-
-  .paper a {
-    position: absolute;
-    top: calc(var(--row) * 25%);
-    height: 25%;
-    border-radius: 0.25rem;
-  }
-
-  .paper a:hover {
-    background: color-mix(in oklab, var(--yellow) 45%, transparent);
-  }
-
-  .scale {
-    margin-top: 0.5rem;
-    color: var(--quiet);
-    font-size: 0.8125rem;
-  }
-
-  .remarks {
-    margin-top: 2rem;
-  }
-
-  .remarks h2 {
-    font-size: 1.1875rem;
-    font-weight: 800;
-  }
-
-  .remarks h2 + h2 {
-    display: none;
-  }
-
-  .remarks ol {
-    margin-top: 0.6rem;
-  }
-
-  .remarks li {
-    padding-block: 1rem;
-    border-top: 1px solid var(--line);
-    scroll-margin-top: 2rem;
-  }
-
-  .remarks li:target {
-    background: color-mix(in oklab, var(--yellow) 22%, transparent);
-    box-shadow: -0.75rem 0 0 color-mix(in oklab, var(--yellow) 22%, transparent),
-      0.75rem 0 0 color-mix(in oklab, var(--yellow) 22%, transparent);
-  }
-
-  .remarks h3 {
-    font-size: 1.0625rem;
-    font-weight: 800;
-  }
-
-  .remarks h3 span {
-    margin-left: 0.35rem;
-    color: var(--quiet);
-    font-weight: 500;
-  }
-
-  .shows {
-    margin-top: 0.5rem;
-    padding-left: 0.85rem;
-    border-left: 4px solid var(--yellow);
-  }
-
-  .shows b {
-    display: block;
-    font-size: 0.875rem;
-  }
-
-  .signed {
-    margin-top: 0.5rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .signed b {
-    display: inline-block;
-    margin-top: 0.5rem;
-    color: var(--pen);
-    font-size: 1.5rem;
-  }
-
-  .signed span {
-    margin-left: 0.4rem;
-    color: var(--quiet);
-  }
-
-  .places-to-go {
-    margin-top: 4.5rem;
-    padding: 1.1rem 1.35rem 1rem;
-  }
-
-  .places-to-go a {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0 1rem;
-    padding-block: 0.55rem 0.4rem;
-    color: #fff;
-    font-size: 1.375rem;
-    font-weight: 700;
-    line-height: 1.3;
-    text-decoration: none;
-  }
-
-  .places-to-go a + a {
-    border-top: 1.5px solid rgb(255 255 255 / 0.35);
-  }
-
-  .places-to-go a:hover {
-    text-decoration: underline;
-  }
-
-  .places-to-go a:focus-visible {
-    outline-color: var(--yellow);
-  }
-
-  .places-to-go span {
-    font-size: 0.9375rem;
-    font-weight: 500;
-  }
-
-  @media (min-width: 56rem) {
-    .places-to-go {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      padding-block: 1.6rem 1.5rem;
-    }
-
-    .places-to-go a {
-      display: grid;
-      padding: 0 1.35rem;
-    }
-
-    .places-to-go a + a {
-      border-top: 0;
-      border-left: 1.5px solid rgb(255 255 255 / 0.35);
-    }
-
-    .remarks {
-      display: grid;
-      grid-template-columns: 9rem minmax(0, 1fr) minmax(0, 0.8fr);
-      column-gap: 2.25rem;
-    }
-
-    .remarks h2 {
-      grid-column: 2;
-    }
-
-    .remarks h2 + h2 {
-      display: block;
-      grid-column: 3;
-    }
-
-    .remarks ol,
-    .remarks li {
-      display: grid;
-      grid-template-columns: subgrid;
-      grid-column: 1 / -1;
-    }
-
-    .remarks h3 span {
-      display: block;
-      margin: 0;
-    }
-
-    .shows {
-      margin: 0;
-    }
-
-    .shows b {
-      display: none; /* the heading above the column says it */
-    }
-  }
-}
-
-@layer docs {
-  .docs,
-  .nowhere {
-    max-width: 66rem;
-    margin-inline: auto;
-    padding: 0 1.25rem 4rem;
-  }
-
-  .docs h1 {
-    margin-top: 2.25rem;
-    font-size: clamp(2.25rem, 1.6rem + 3vw, 3.25rem);
-    font-weight: 800;
-    line-height: 1.02;
-    letter-spacing: -0.03em;
-  }
-
-  .docs .lead {
-    max-width: none;
-    margin-top: 0.7rem;
-    font-size: 1.1875rem;
-    font-weight: 400;
-    line-height: 1.45;
-    letter-spacing: 0;
-  }
-
-  .docs > pre {
-    margin-block: 1.1rem 0.9rem;
-    padding: 0.9rem 1.1rem;
-    overflow-x: auto;
-    color: #fff;
-    background: var(--guide);
-    border-radius: var(--round);
-  }
-
-  .docs > p:not(.lead) {
-    max-width: 44rem;
-  }
-
-  .docs code {
-    font: 500 0.9375rem/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  }
-
-  #calls {
-    margin-top: 1.5rem;
-  }
-
-  .nowhere {
-    text-align: center;
-  }
-
-  /* The yellow diamond that warns of something ahead. */
-  .warning-sign {
-    display: grid;
-    place-items: center;
-    width: 9.5rem;
-    aspect-ratio: 1;
-    margin: 5.5rem auto 4rem;
-    color: var(--on-yellow);
-    font-size: 1.75rem;
-    font-weight: 800;
-    line-height: 1.05;
-    text-transform: uppercase;
-    background: var(--yellow);
-    border-radius: 0.9rem;
-    box-shadow: inset 0 0 0 0.3rem var(--yellow), inset 0 0 0 0.5rem var(--on-yellow);
-    rotate: 45deg;
-  }
-
-  .warning-sign span {
-    rotate: -45deg;
-  }
-
-  .nowhere h1 {
-    font-size: 1.75rem;
-    font-weight: 800;
-    letter-spacing: -0.015em;
-  }
-
-  .nowhere h1 + p {
-    margin-top: 0.5rem;
-  }
-}
-
-@layer print {
-  @media print {
-    :root {
-      color-scheme: light;
-      --page: #fff;
-    }
-
-    .skip,
-    .top,
-    .ask,
-    .options,
-    .tools,
-    .took,
-    .examples,
-    .aside,
-    .cab,
-    .whole-trip,
-    .foot p:first-child,
-    .map > .live {
-      display: none !important;
-    }
-
-    .trip,
-    .stage {
-      display: block;
-      position: static;
-      height: auto;
-      min-height: 0;
-      border: 0;
-    }
-
-    .view {
-      height: 9cm;
-      margin-top: 0.6cm;
-      break-inside: avoid;
-    }
-
-    .chart {
-      break-inside: avoid;
-    }
-
-    .reveal,
-    .frame > .service-sign {
-      animation: none;
-    }
-
-    .stops h2 {
-      break-after: avoid;
-    }
-
-    .strip li {
-      break-inside: avoid;
-    }
-
-    /* On paper, every reason is open. */
-    .strip details::details-content {
-      block-size: auto;
-      content-visibility: visible;
-    }
-
-    .strip summary::after {
-      display: none;
-    }
-
-    * {
-      print-color-adjust: exact;
-    }
-  }
-}
-
-/* With forced colours a chosen option and a chosen stop look like the others, so they get a line. */
-@media (forced-colors: active) {
-  .options [aria-current],
-  .service-sign.on {
-    outline: 3px solid Highlight;
-  }
-
-  .exit-only,
-  .whole-trip,
-  [data-drive] {
-    border: 2px solid ButtonBorder;
-  }
-
-  .strip::before,
-  .service-sign,
-  .exit,
-  .states span,
-  .within,
-  .gauge i,
-  .atlas,
-  .truck,
-  .map .maplibregl-ctrl-attrib-button {
-    forced-color-adjust: none;
-  }
-}
-
-/* The stylesheets of MapLibre and Swagger UI are not in a layer, so what changes them can't be in
-   one either. */
-.map > .maplibregl-map {
-  font: inherit;
-}
-
-.map .maplibregl-ctrl-group {
-  background: var(--card);
-}
-
-@media (prefers-color-scheme: dark) and (forced-colors: none) {
-  .map .maplibregl-ctrl-icon {
-    filter: invert(1);
-  }
-}
-
-.map .maplibregl-ctrl.maplibregl-ctrl-attrib {
-  color: var(--quiet);
-  font: 500 0.75rem/1.4 Overpass, system-ui, sans-serif;
-  background-color: color-mix(in oklab, var(--card) 85%, transparent);
-}
-
-.map .maplibregl-ctrl-attrib a {
-  color: inherit;
-}
-
-.map .maplibregl-popup-content {
-  padding: 0.55rem 0.75rem 0.45rem;
-  color: var(--ink);
-  font: 400 0.9375rem/1.35 Overpass, system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  background: var(--card);
-  border-radius: var(--round);
-}
-
-.map .maplibregl-popup-content b {
-  font-size: 1.0625rem;
-}
-
-.map .maplibregl-popup-tip {
-  border-block-color: var(--card);
-}
-
-.map .maplibregl-popup-anchor-left .maplibregl-popup-tip {
-  border-right-color: var(--card);
-}
-
-.map .maplibregl-popup-anchor-right .maplibregl-popup-tip {
-  border-left-color: var(--card);
-}
-
-:root:root.dark-mode,
-html.dark-mode .docs .swagger-ui {
-  background: none;
-}
-
-body .docs .swagger-ui,
-body .docs .swagger-ui
-  :is(h3, h4, h5, p, li, td, th, label, select, button, .opblock-tag, .opblock-summary-method,
-    .opblock-summary-description, .parameter__type, .response-col_status, .renderedMarkdown) {
-  font-family: inherit;
-}
-
-.docs .swagger-ui .wrapper {
-  padding: 0;
-}
-
-.docs .swagger-ui .information-container {
-  display: none; /* the page says it above */
-}
+.post.on { z-index: 3; }
+.post.on b { background: #fff; color: var(--tar); box-shadow: 0 0 0 3px var(--tar); }
+.dot.on { scale: 1.25; }
+.lorry { width: 100%; height: auto; overflow: visible; }
+.road:not(.west) .lorry { scale: -1 1; translate: 5.4% 0; }
+.drive { position: absolute; z-index: 3; bottom: 2.9rem; translate: -50% 0; display: flex; align-items: center; gap: 1rem; color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; }
+.drive button { display: inline-flex; align-items: center; gap: .6rem; height: 2.9rem; padding: 0 1.4rem 0 1.15rem; border-radius: 9rem; background: var(--sign); color: var(--tar); font-weight: 800; }
+.drive button:hover { background: #fff; }
+.drive svg { width: 1rem; fill: currentColor; }
+.drive .pause, .drive .on .play { display: none; }
+.drive .on .pause { display: inline; }
+
+/* --- Places on the drawn map ----------------------------------------------------------------- */
+
+.dot { position: absolute; width: 1.45rem; height: 1.45rem; translate: -50% -50%; border-radius: 50%; background: var(--tar); color: var(--sign); display: grid; place-items: center; font-size: .82rem; font-weight: 800; }
+.dot.dip { width: 1.9rem; height: 1.9rem; border-radius: .2rem; rotate: 45deg; background: var(--sign); color: var(--tar); border: 3px solid var(--tar); z-index: 1; }
+.dot.dip b { rotate: -45deg; font-weight: 900; }
+.end { position: absolute; }
+.end::before { content: ""; position: absolute; width: .8rem; height: .8rem; translate: -50% -50%; border-radius: 50%; background: var(--sign); border: 4px solid var(--tar); }
+.end span { position: absolute; font-size: .95rem; font-weight: 800; white-space: nowrap; line-height: 1; }
+.end.south span { top: .8rem; } .end.north span { bottom: .8rem; }
+.end.east span { right: -.8rem; } .end.west span { left: -.8rem; }
+
+/* --- What to do at each stop ----------------------------------------------------------------- */
+
+h2 { font-size: clamp(2.3rem, 5vw, 4.4rem); }
+.stops { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); outline: 0; }
+.list { padding: clamp(3rem, 9vh, 6rem) clamp(1.1rem, 4vw, 4.5rem) 4rem var(--side); }
+.leave { margin: 2rem 0 .4rem; font-weight: 700; }
+.stop { padding: 1.9rem 0 1.8rem; border-top: 3px solid var(--tar); }
+.leave + ol { margin-top: 1.6rem; }
+ol + .leave { margin-top: 0; padding-top: 1.4rem; border-top: 3px solid var(--tar); }
+.stop p { max-width: 36rem; }
+.where { display: flex; align-items: center; gap: .8rem; font-size: 1rem; }
+.board { flex: none; padding: .22rem .6rem; border-radius: .3rem; background: var(--tar); color: #fff; font-size: 1.15rem; font-weight: 800; line-height: 1.3; }
+.stop h3 { margin: .85rem 0 .7rem; font-size: clamp(1.6rem, 2.75vw, 2.5rem); letter-spacing: -.035em; line-height: 1; }
+.miss { margin-top: .5rem; color: var(--grey); }
+.miss b { color: var(--tar); }
+.stop.dip { margin: 0 calc(-1 * clamp(1.1rem, 4vw, 4.5rem)) 0 calc(-1 * var(--side)); padding: 2.2rem clamp(1.1rem, 4vw, 4.5rem) 2.200rem var(--side); background: var(--sign); }
+.stop.dip h3 { font-size: clamp(2.1rem, 4.2vw, 3.8rem); letter-spacing: -.04em; line-height: .92; }
+.stop.dip + .stop { border-top-color: transparent; }
+.stop.dip .miss { color: inherit; }
+.tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 1.4rem; margin-top: 1.6rem; font-weight: 700; }
+.tools button { text-decoration: underline; text-decoration-thickness: .09em; text-underline-offset: .16em; font-weight: 700; }
+.sheet-to-copy { margin-top: 1rem; padding: 1rem; overflow-x: auto; background: #f1f1f1; font: .85rem/1.5 ui-monospace, monospace; }
+.street { position: sticky; top: 0; height: 100vh; height: 100svh; background: #ececec; }
+#map, #map .maplibregl-map { position: absolute; inset: 0; }
+[data-whole] { position: absolute; left: 1rem; bottom: 1rem; z-index: 2; padding: .6rem 1rem; border-radius: 9rem; background: var(--tar); color: #fff; font-weight: 700; }
+.street .dot { position: static; translate: none; width: 1.75rem; height: 1.75rem; font-size: .95rem; cursor: pointer; }
+.street .dot.dip { width: 2rem; height: 2rem; }
+.street .marker { padding: 0; }
+.maplibregl-popup-content { padding: .5rem .8rem !important; border-radius: .35rem !important; background: var(--tar) !important; color: #fff; font: 500 .92rem/1.35 "Schibsted Grotesk", sans-serif; }
+.maplibregl-popup-content b { color: var(--sign); font-size: 1.1rem; }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: var(--tar) !important; }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: var(--tar) !important; }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--tar) !important; }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--tar) !important; }
+
+/* --- What it is worth -------------------------------------------------------------------------- */
+
+.worth { padding: clamp(3.5rem, 11vh, 7rem) var(--side); border-top: 3px solid var(--tar); }
+.bars { display: grid; gap: .6rem; margin-top: 2.4rem; }
+.bars div { width: var(--long); display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1.2rem; background: var(--sign); font-size: clamp(1rem, 1.7vw, 1.4rem); font-weight: 700; line-height: 1.15; }
+.bars dd { font-size: 1.5em; font-weight: 900; letter-spacing: -.03em; }
+.bars .without { background: repeating-linear-gradient(-45deg, #e2e2e2 0 12px, #efefef 12px 24px); }
+.options { display: grid; grid-template-columns: minmax(0, 36rem) auto; align-items: center; justify-content: space-between; gap: 1.4rem 3rem; margin-top: 2.6rem; }
+.options ul { display: flex; flex-wrap: wrap; gap: .5rem; }
+.options li a { display: block; padding: .6rem 1rem; border-radius: .4rem; box-shadow: inset 0 0 0 2px var(--line); text-decoration: none; line-height: 1.3; }
+.options li a:hover { box-shadow: inset 0 0 0 2px var(--tar); }
+.options li b { display: block; }
+.options [aria-current] { background: var(--tar); color: #fff; box-shadow: none !important; }
+
+/* --- The API ----------------------------------------------------------------------------------- */
+
+.api { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 5vw, 6rem); align-items: center; padding: clamp(3.5rem, 11vh, 7rem) var(--side); background: var(--tar); color: #fff; }
+.api p { max-width: 31rem; margin-top: 1.1rem; }
+.api h2 { color: var(--sign); }
+.links { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; font-weight: 700; }
+.api :focus-visible { outline-color: var(--sign); }
+pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
+.api pre { padding: 1.4rem 1.6rem; border-radius: .6rem; background: #000; color: #b9b9b9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.api pre b { color: var(--sign); font-weight: 600; }
+.api pre i { color: #fff; }
+
+/* --- My road ----------------------------------------------------------------------------------- */
+
+.syed-road { background: linear-gradient(var(--sign) 30rem, var(--tar) 30rem); overflow: clip; }
+.intro { padding: clamp(3.5rem, 11vh, 7rem) var(--side) 0; }
+.intro p { max-width: 33rem; margin-top: 1rem; }
+.life .road { height: 21rem; cursor: auto; touch-action: auto; user-select: auto; }
+.life .road { --truck: clamp(8rem, 12.5vw, 11.5rem); }
+.life .post b { font-size: .95rem; }
+.life .post.dip { height: 6.5rem; }
+.life .post.dip svg { bottom: 100%; }
+.life .post.now { height: calc(var(--truck) * .62 + 1.4rem); }
+.life ol { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--tar); color: #fff; }
+.life li { padding: 1.4rem 1rem 0 1.1rem; font-size: .98rem; line-height: 1.42; }
+.life li p + p { margin-top: .6rem; }
+.life li a { color: var(--sign); font-weight: 700; }
+.life h3 { margin-bottom: .5rem; font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.1; }
+.behind { display: grid; justify-items: center; gap: 1.8rem; padding: clamp(4rem, 14vh, 8rem) var(--side) 4rem; background: var(--tar); color: #fff; text-align: center; font-size: 1.15rem; }
+.behind p { max-width: 30rem; text-wrap: balance; }
+.tailgate { width: min(100%, 47rem); height: auto; }
+.tailgate text { font-size: 33px; font-weight: 900; letter-spacing: -.03em; text-anchor: middle; fill: #fff; }
+.tailgate .small { font-size: 17px; font-weight: 700; letter-spacing: 0; fill: #ffd21e; }
+.tailgate .plate { font-size: 13.5px; letter-spacing: .02em; fill: var(--tar); }
+.mail { font-weight: 800; font-size: 1.35rem; color: var(--sign); }
+
+.foot { padding: 2rem var(--side) 2.6rem; background: var(--tar); color: #b9b9b9; font-size: .95rem; border-top: 1px solid #333; }
+.foot p { max-width: 50rem; }
+.foot p + p { margin-top: .6rem; }
