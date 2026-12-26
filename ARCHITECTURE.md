@@ -13,7 +13,7 @@ Where things are, so that nobody has to search. It changes in the same commit as
 | Road | `planner/routing.py`, `regions.py` | One road that stays in the USA. `regions.py` knows which state a point is in. |
 | Stations | `planner/stations.py` | Listed stations within 5 miles of the road, and estimated ones where the list has a hole. |
 | Stops | `planner/fuel.py`, `optimizer.py` | `optimizer.py` finds the cheapest plans and only knows numbers. `fuel.py` turns them into gallons, dollars and next best stations. |
-| Reasons | `planner/reasons.py` | Why each stop was picked, and why that much fuel. |
+| Reasons | `planner/reasons.py` | What to do at each stop, and why there. |
 
 ## The rest
 
@@ -25,9 +25,9 @@ Where things are, so that nobody has to search. It changes in the same commit as
 | `planner/models.py` | `Station`, `Price` (one for each row of the list), `Town` and `ZipCode`. |
 | `planner/management/commands/load_data.py` | Fills the database from `data/`. |
 | `planner/api/` | `views.py`, `serializers.py` (what comes out), `geojson.py`, `problems.py` (every error in one shape), `schema.py` (the docs). |
-| `planner/web/` | `views.py`, `atlas.py` (the map, drawn here), `chart.py` (prices by the mile), `picture.py` (`/trip.svg`), `driver.py` (who made this). |
-| `planner/templates/planner/` | `trip.html` is the page. The smaller files are parts of it. |
-| `planner/static/planner/` | `page.js` (form and list), `map.js` (web map), `drive.js` ("Drive it"), `road.js` (shared), `docs.js`. They talk through events on the document, and the page works without them. |
+| `planner/web/` | `views.py`, `profile.py` (the road whose height is the price), `atlas.py` (the drawn map), `headline.py`, `picture.py` (`/trip.svg`), `story.py` (my road). |
+| `planner/templates/planner/` | `trip.html` is the page, and its parts are `road.html`, `stops.html`, `worth.html`, `api.html` and `syed.html`. `truck.svg` and `tailgate.svg` are the painted truck. |
+| `planner/static/planner/` | `page.js` (form and list), `drive.js` (the truck), `map.js` (street map next to the stops), `life.js` (the truck on my road), `road.js` (shared), `docs.js`. The page works without them. A `trip` event on the document says that another trip is on the page. |
 | `config/` | `settings.py` (the truck's numbers and the outside services are at the bottom), `middleware.py` (lets other sites call the API). |
 | `data/`, `scripts/` | The data, and the scripts that made it. `data/README.md` has the sources. |
 | `tests/` | One file for each part. `conftest.py` loads the real data and stands in for the internet. Recorded answers are in `fixtures/`. |

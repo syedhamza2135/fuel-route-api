@@ -19,12 +19,18 @@ def pump_price(dollars) -> str:
 
 
 @register.filter
+def rounded(number: float, digits: int) -> float:
+    """The way the API does it. floatformat makes 2795.5 of 2795.45, and Python 2795.4."""
+    return round(number, digits)
+
+
+@register.filter
 def ordinal_word(number: int) -> str:
-    """'An eighth', to start a sentence about one stop more."""
-    words = "zeroth first second third fourth fifth sixth seventh eighth ninth tenth".split()
-    if number >= len(words):
+    """'an eighth', for a sentence about one stop more."""
+    words = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"]
+    if number > len(words):
         return "one more"
-    return f"{'an' if number == 8 else 'a'} {words[number]}"
+    return f"{'an' if number == 8 else 'a'} {words[number - 1]}"
 
 
 @register.filter

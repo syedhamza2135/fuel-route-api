@@ -56,7 +56,9 @@ def drawing(trip=None, sheet: float | None = None) -> dict:
         "borders": _outline()["borders"],
         "labels": _state_codes(frame, line),
         "route": route,
-        "unit": round(frame.width / 1000, 3),
+        "unit": round(
+            frame.width / (1000 if sheet else min(600 * frame.width / frame.height, 1000)), 3
+        ),
         **signs,
     }
 

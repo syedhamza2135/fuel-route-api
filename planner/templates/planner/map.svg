@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" class="atlas" viewBox="{{ map.view }}" style="--unit: {{ map.unit }}"{% if picture %} y="{{ picture.map }}" width="1000" height="625"{% else %} aria-hidden="true"{% endif %}>
 <path class="land" d="{{ map.land }}"/><path class="borders" d="{{ map.borders }}"/>
 {% for code, x, y in map.labels %}<text class="state" transform="translate({{ x }} {{ y }}) scale({{ map.unit }})">{{ code }}</text>{% endfor %}
-{% if map.route %}<path class="route line" d="{{ map.route }}"/>{% if not picture %}<path class="route driven" pathLength="1" d="{{ map.route }}"/>{% endif %}{% endif %}
+{% if map.route %}<path class="route line" d="{{ map.route }}"/><path class="route {% if picture %}lane"{% else %}driven" pathLength="1"{% endif %} d="{{ map.route }}"/>{% endif %}
 </svg>

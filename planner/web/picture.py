@@ -5,8 +5,9 @@ Everything is in pixels, on a sheet 1,000 wide.
 
 from ..templatetags.fuel import exit_number
 from .atlas import drawing
+from .headline import cheapest
 
-SIGN = 78  # how high the green sign on top is
+SIGN = 100  # how high the part with the total is
 MAP = 625
 ROW = 52
 APART = 26  # a stop's sign and the dot at the end of the road should be this far apart
@@ -20,11 +21,14 @@ def picture(trip) -> dict:
     in_a_column = -(-len(stops) // columns)
     width = 944 if columns == 1 else 452
     table = SIGN + MAP + 26
+    dip = cheapest(trip) if stops else None
     foot = table + in_a_column * ROW + 10
     return {
         "map": atlas,
+        "dip": dip if dip and dip.pump.listed else None,
         "picture": {
             "map": SIGN,
+            "table": SIGN + MAP,
             "ends": [_end(end) for end in atlas["ends"]],
             "stops": [_stop(sign) for sign in atlas["stops"]],
             "rows": [
@@ -34,6 +38,8 @@ def picture(trip) -> dict:
                     "y": table + ROW * (i % in_a_column),
                     "width": width,
                     "about": _about(stop, letters=90 if columns == 1 else 36),
+                    "board": (board := 66 if stop.pump.listed else 114),
+                    "board_middle": board / 2,
                     "ruled": i % in_a_column > 0,
                 }
                 for i, stop in enumerate(stops)
@@ -67,14 +73,12 @@ def _stop(sign: dict) -> dict:
 
 
 def _end(end: dict) -> dict:
-    """The dot, and a box with the name that leans the way it should."""
-    width = round(8.6 * len(end["name"]) + 18)
-    box = 12 - width if "east" in end["side"] else -12
+    """The dot, and the name that leans the way it should."""
+    east = "east" in end["side"]
     return {
         "name": end["name"],
-        "width": width,
-        "box": box,
-        "middle": box + width / 2,
-        "lift": 20 if "south" in end["side"] else -46,
+        "anchor": "end" if east else "start",
+        "shift": 10 if east else -10,
+        "lift": 36 if "south" in end["side"] else -24,
         **_place(end["left"], end["top"]),
     }

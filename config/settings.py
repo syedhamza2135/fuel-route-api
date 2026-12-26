@@ -106,7 +106,7 @@ SECURE_CSP: dict[str, list[str]] = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, "https://unpkg.com"],
     "style-src": [CSP.SELF, "https://unpkg.com"],
-    "style-src-attr": [CSP.UNSAFE_INLINE],  # the chart places things with style="left: 12%"
+    "style-src-attr": [CSP.UNSAFE_INLINE],  # the road places things with style="left: 12%"
     "img-src": [CSP.SELF, "data:", "blob:"],
     "connect-src": [CSP.SELF, "https://tiles.openfreemap.org"],
     "worker-src": ["blob:"],

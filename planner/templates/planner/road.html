@@ -1,4 +1,7 @@
 {% load humanize fuel %}
+<div class="stretch">
+{% if trip.fuel.pumps %}<p class="key">The higher the road, the more a gallon costs. Every dot is a truck stop.</p>{% endif %}
+<div class="window" data-window>
 <div class="road{% if road.west %} west{% endif %}" id="road">
   <div class="ground" aria-hidden="true">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="asphalt" d="{{ road.surface }}"/></svg>
@@ -11,13 +14,14 @@
       <path class="dots" d="{{ road.dots }}"/>
     </svg>
     {% for price in road.prices %}{% if price.side %}<span class="price {{ price.side }}" style="bottom:{{ price.up }}%">${{ price.dollars|floatformat:-2 }} a gallon</span>{% endif %}{% endfor %}
-    {% for gap in road.empty %}<p class="no-prices" style="left:{{ gap.left }}%;width:{{ gap.width }}%;bottom:{{ gap.up }}%"><span>No prices listed</span></p>{% endfor %}
+    {% for gap in road.empty %}<p class="no-prices" style="left:{{ gap.left }}%;width:{{ gap.width }}%;bottom:{{ gap.up }}%"><span>{% if trip %}No prices listed{% else %}Road closed{% endif %}</span></p>{% endfor %}
     {% for end in road.ends %}<b class="town" style="left:{{ end.left }}%">{{ end.name }}</b>{% endfor %}
     <p class="states">{% for state in road.states %}<span style="left:{{ state.left }}%;width:{{ state.width }}%"><b class="name">{{ state.name }}</b><b class="code">{{ state.code }}</b></span>{% endfor %}</p>
   </div>
-  {% if trip.fuel.pumps %}<p class="key">The higher the road, the more a gallon costs. Every dot is a truck stop.</p>{% endif %}
   {% for spot in road.stops %}<a class="post{% if spot.dip %} dip{% endif %}{% if not spot.stop.pump.listed %} guess{% endif %}" href="#stop-{{ spot.stop.number }}" data-stop="{{ spot.stop.number }}" style="left:{{ spot.left }}%;bottom:{{ spot.up }}%" aria-label="Stop {{ spot.stop.number }}, {{ spot.stop.pump.station.city }}, ${{ spot.stop.pump.price|floatformat:2 }} a gallon">{% if spot.dip %}<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 2.500 61.500 32 32 61.500 2.500 32z"/><path d="M32 7 57 32 32 57 7 32z"/><text x="32" y="38">DIP</text></svg>{% endif %}<b>{{ spot.stop.pump.price|pump_price }}</b></a>{% endfor %}
   <p class="tip" role="status" data-tip hidden></p>
   <div class="truck" data-truck style="left:{{ road.truck.left }}%;bottom:{{ road.truck.up }}%;--lean:{{ road.truck.lean }}deg">{% include "planner/truck.svg" with tank="in-the-tank" %}</div>
-  <p class="drive" style="left:{{ road.truck.left }}%"><button type="button" data-drive hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M3.500 1.800v12.400L14 8z"/><path class="pause" d="M3 2h3.500v12H3zM9.500 2H13v12H9.500z"/></svg><span>Drive it</span></button> <span class="from">The truck is from Pakistan. So am I.</span></p>
+</div>
+</div>
+<p class="drive" style="--at:{{ road.truck.left }}%"><button type="button" data-drive hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path class="play" d="M3.500 1.800v12.400L14 8z"/><path class="pause" d="M3 2h3.500v12H3zM9.500 2H13v12H9.500z"/></svg><span>Drive it</span></button> <span class="from">The truck is from Pakistan. So am I.</span></p>
 </div>

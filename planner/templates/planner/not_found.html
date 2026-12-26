@@ -1,13 +1,14 @@
 {% extends "planner/base.html" %}
-{% block title %}Nothing here{% endblock %}
+{% block title %}Dead end{% endblock %}
 {% block head %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block body %}
-<main class="nowhere">
-  {% include "planner/top.html" %}
-
-  <p class="warning-sign" aria-hidden="true"><span>Dead<br>end</span></p>
-  <h1>There is no page at this address</h1>
-  <p><a href="{% url 'trip-page' %}">Plan a trip</a> instead.</p>
-</main>
+<div class="hero">
+  <header class="bar">{% include "planner/logo.html" %}{% include "planner/top.html" %}</header>
+  <main class="say">
+    <h1><span>Dead end.</span> <span>Turn around.</span></h1>
+    <div class="problem"><p>There is no page at this address. <a href="{% url 'trip-page' %}">Plan a trip</a> instead.</p></div>
+  </main>
+  {% include "planner/road.html" %}
+</div>
 {% endblock %}

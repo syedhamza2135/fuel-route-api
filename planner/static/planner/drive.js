@@ -2,10 +2,9 @@
 // drag the truck along or use the arrow keys. The headline becomes the co-driver: it says what the
 // plan says about each stop. Paint is fuel, so the truck loses its colours on the way.
 
-import { Road, trip } from "./road.js";
+import { Road, gently, paint, stand, trip } from "./road.js";
 
 const AT_THE_PUMP = 1.9; // seconds for each stop
-const [FRONT, BACK, WHEEL] = [62 / 260, 212.5 / 260, 17 / 260]; // of the truck's length
 const $ = (selector) => document.querySelector(selector);
 const miles = (number) => Math.round(number).toLocaleString("en-US");
 
@@ -13,6 +12,7 @@ let plan, route, parts, lasts;
 let mile = null; // where the truck is, or null while it is parked in the dip
 let clock = 0; // seconds into the drive
 let frame = 0; // the browser's number for the next frame, or 0 when nothing moves
+let swiping = false; // on a phone, moving the road with a finger drives the truck
 
 // --- The plan by the mile and by the second -----------------------------------------------------
 
@@ -48,8 +48,6 @@ function state_at(mile, filled = 1) {
   return { spent, gallons, stop: pulled_in ? last : null, next: plan.stops[passed.length] };
 }
 
-const gently = (share) => share * share * (3 - 2 * share); // pulls away and brakes
-
 // --- Putting the truck somewhere ----------------------------------------------------------------
 
 const across = (mile) => {
@@ -67,34 +65,20 @@ function height_at(left) {
   return heights[low] + (heights[low + 1] - heights[low]) * (at - low);
 }
 
-/** Both axles stand on the road, whatever the size of the window. */
 function place(mile, gallons) {
-  const [road, truck] = [$("#road"), $("[data-truck]")];
-  const { clientWidth: width, clientHeight: height } = road;
-  const long = (100 * truck.offsetWidth) / width;
-  const [front, back] = plan.road.west ? [FRONT, BACK] : [1 - BACK, 1 - FRONT];
-  const middle = (front + back) / 2;
-  const left = Math.min(Math.max(across(mile), long * middle), 100 - long * (1 - middle));
-  const [one, two] = [front, back].map((axle) => height_at(left + (axle - middle) * long));
-  const axles = ((back - front) * long * width) / 100;
-  truck.style.left = `${left}%`;
-  truck.style.bottom = `${(one + two) / 2}%`;
-  truck.style.setProperty("--lean", `${Math.atan2(((one - two) * height) / 100, axles)}rad`);
-  const turn = ((plan.road.west ? -1 : 1) * across(mile) * width) / 100 / (WHEEL * truck.offsetWidth);
-  truck.style.setProperty("--turn", `${plan.road.west ? -turn : turn}rad`);
-  if (gallons === undefined) return;
-  const level = Math.min(Math.max(gallons / plan.tank, 0), 1);
-  $("#in-the-tank rect").setAttribute("y", 33 + 92 * (1 - level));
+  const truck = $("[data-truck]");
+  stand(truck, across(mile), height_at, plan.road.west);
+  paint(truck, gallons / plan.tank);
 }
 
 /** The same place on the map above the road. */
 function place_on_the_map(mile) {
   const [here, line, atlas] = [$("[data-here]"), $(".atlas .line"), $(".atlas")];
   here.hidden = mile === null;
-  const { along } = route.at(mile ?? 0);
-  $(".plan").style.setProperty("--driven", mile === null ? 1 : along);
+  const behind = mile === null ? 1 : route.share_at(mile);
+  $(".plan").style.setProperty("--driven", behind);
   if (mile === null) return;
-  const { x, y } = line.getPointAtLength(along * line.getTotalLength());
+  const { x, y } = line.getPointAtLength(behind * line.getTotalLength());
   const { x: left, y: top, width, height } = atlas.viewBox.baseVal;
   here.style.left = `${(100 * (x - left)) / width}%`;
   here.style.top = `${(100 * (y - top)) / height}%`;
@@ -117,7 +101,9 @@ function tell({ spent, gallons, stop, next }) {
   $("[data-sum]").hidden = true;
   $("[data-live]").hidden = false;
   $("[data-spent]").textContent = `$${spent.toFixed(2)}`;
-  $("[data-live]").textContent = `so far. ${miles(mile)} miles in, ${Math.max(gallons, 0).toFixed(1)} gallons in the tank.`;
+  const [far, tank] = $("[data-live]").children;
+  far.textContent = `so far, ${miles(mile)} miles in.`;
+  tank.textContent = `${Math.max(gallons, 0).toFixed(1)} gallons in the tank.`;
   const [state] = plan.states.findLast(([, from]) => from <= mile) ?? plan.states[0];
   if (mile >= plan.length) say(`${plan.ends[1][0].split(",")[0]}.`, `That’s ${quiet[2]} of fuel.`);
   else if (stop) say(...stop.order.split(/(?<=\.) (?=\D)/).slice(0, 2));
@@ -130,7 +116,16 @@ function tell({ spent, gallons, stop, next }) {
   road.ariaValueText = `Mile ${miles(mile)}, ${state}. $${spent.toFixed(2)} so far.`;
 }
 
+/** On a phone the road is wider than the window, so the window comes along. */
+function follow(mile) {
+  const view = $("[data-window]");
+  const part = mile / plan.length;
+  const wide = view.scrollWidth - view.clientWidth;
+  if (wide > 0) view.scrollLeft = wide * (plan.road.west ? 1 - part : part);
+}
+
 function show(state) {
+  if (!swiping) follow(mile);
   place(mile, state.gallons);
   place_on_the_map(mile);
   tell(state);
@@ -168,6 +163,7 @@ function pause() {
 }
 
 function start() {
+  swiping = false;
   read_the_plan();
   if (mile === null || mile >= plan.length) [mile, clock] = [0, 0];
   else {
@@ -202,6 +198,8 @@ function park() {
 /** In the dip, with a full tank, like the server drew it. */
 function rest() {
   const dip = plan.stops[plan.dip];
+  const view = $("[data-window]");
+  view.scrollLeft = (across(dip?.mile ?? 0) * view.scrollWidth) / 100 - view.clientWidth / 2;
   place(dip?.mile ?? 0, dip?.after ?? plan.gallons);
 }
 
@@ -243,7 +241,7 @@ function name_the_dot(event) {
 
 function set_up() {
   const road = $("#road");
-  if (!road) return;
+  if (!road || !trip().route) return;
   [plan, quiet, mile, clock] = [null, null, null, 0];
   read_the_plan();
   $("[data-drive]").hidden = false;
@@ -254,11 +252,11 @@ function set_up() {
 
   let holding = false;
   road.addEventListener("pointerdown", (event) => {
-    if (event.target.closest("a, button") || event.button) return;
+    if (event.target.closest("a, button") || event.button || event.pointerType === "touch") return;
     holding = true;
     road.setPointerCapture(event.pointerId);
     road.classList.add("held");
-    if (event.pointerType === "mouse") go_to(mile_under(event));
+    go_to(mile_under(event));
   });
   road.addEventListener("pointermove", (event) => {
     if (holding) go_to(mile_under(event));
@@ -271,6 +269,17 @@ function set_up() {
     });
   }
   road.addEventListener("pointerleave", () => ($("[data-tip]").hidden = true));
+
+  const view = $("[data-window]");
+  view.addEventListener("touchstart", () => {
+    swiping = view.scrollWidth > view.clientWidth;
+    if (swiping) pause();
+  }, { passive: true });
+  view.addEventListener("scroll", () => {
+    if (!swiping || frame) return;
+    const part = Math.min(Math.max(view.scrollLeft / (view.scrollWidth - view.clientWidth), 0), 1);
+    go_to(plan.length * (plan.road.west ? 1 - part : part));
+  }, { passive: true });
   road.addEventListener("keydown", (event) => {
     if (event.target !== road) return;
     const right = plan.road.west ? -1 : 1;
@@ -289,12 +298,12 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => event.key === "Escape" && park());
 addEventListener("resize", () => {
-  if (!plan || !$("#road")) return;
+  if (!plan) return;
   mile === null ? rest() : show(state_at(mile));
 });
 document.addEventListener("trip", () => {
   cancelAnimationFrame(frame);
-  frame = 0;
+  [frame, plan, swiping] = [0, null, false];
   set_up();
 });
 set_up();

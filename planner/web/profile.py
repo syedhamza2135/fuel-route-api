@@ -17,6 +17,7 @@ EMPTY = 120  # miles without a listed price that are worth a warning
 FLOOR, CEILING = 40, 77  # percent of the picture between the lowest and the highest road
 MARGIN = 6  # percent of the picture before the start and after the finish
 LEAST = 0.4  # dollars. A road where prices barely differ should look flat.
+BUTTON = 22  # percent of the picture that the truck and its button need on each side
 STEPS = (0.1, 0.25, 0.5, 1.0)  # dollars between the lines behind the road
 WIDTH, HEIGHT, AXLES = 1440, 430, 116  # pixels, to park the truck. The script does it exactly.
 
@@ -49,8 +50,11 @@ def profile(trip) -> dict:
     dip = cheapest(trip) if trip.fuel.stops else None
     step = next(s for s in STEPS if (top - low) / s <= 2.5 or s == STEPS[-1])
     first = np.ceil(low / step) * step
+    dip_mile = dip.pump.mile if dip else 0
+    truck = _parked(across(dip_mile), heights[::-1] if west else heights)
     return {
         "west": west,
+        "dip": round(float(np.interp(dip_mile, miles, heights)) / 100, 3),
         "surface": f"M{line}",
         "sky": f"M{line}L{end} -1L{begin} -1Z",
         "earth": f"M{line}L{end} 101L{begin} 101Z",
@@ -65,7 +69,7 @@ def profile(trip) -> dict:
                 "dollars": price,
                 "up": up(price),
                 "down": 100 - up(price),
-                "side": _clear_side(up(price), heights[::-1] if west else heights),
+                "side": _clear_side(up(price), heights[::-1] if west else heights, truck["left"]),
             }
             for price in np.arange(first, top, step).tolist()
         ],
@@ -80,7 +84,7 @@ def profile(trip) -> dict:
         "stops": [
             {
                 "stop": stop,
-                "dip": stop is dip and stop.pump.listed,
+                "dip": stop.pump.listed and stop is dip,
                 "left": across(stop.pump.mile),
                 "up": round(float(np.interp(stop.pump.mile, miles, heights)), 2),
             }
@@ -89,8 +93,9 @@ def profile(trip) -> dict:
         "ends": [
             {"name": spot.name.split(",")[0], "left": across(mile)}
             for spot, mile in ((trip.start, 0), (trip.finish, length))
+            if abs(across(mile) - truck["left"]) > BUTTON
         ],
-        "truck": _parked(across(dip.pump.mile if dip else 0), heights[::-1] if west else heights),
+        "truck": truck,
         "for_scripts": {
             "west": west,
             "margin": MARGIN,
@@ -99,6 +104,20 @@ def profile(trip) -> dict:
             "floor": FLOOR,
             "scale": round(float(scale), 4),
         },
+    }
+
+
+def closed_road() -> dict:
+    """What the page shows when there is no trip: a flat road that ends at a fence."""
+    flat = f"0 {100 - FLOOR}L100 {100 - FLOOR}"
+    return {
+        "west": True,
+        "surface": f"M{flat}",
+        "sky": f"M{flat}L100 -1L0 -1Z",
+        "earth": f"M{flat}L100 101L0 101Z",
+        "dip": FLOOR / 100,
+        "empty": [{"left": 0, "width": 34, "up": FLOOR}],
+        "truck": {"left": 52, "up": FLOOR, "lean": 0},
     }
 
 
@@ -130,9 +149,10 @@ def _surface(miles, known, prices, length: float) -> np.ndarray:
     return ((dips[:, None] + crest * apart).min(axis=0) - crest * apart).max(axis=1)
 
 
-def _clear_side(up: float, heights: list[float]) -> str:
-    """Where a price can stand next to the road without being in it."""
-    return next((side for side, i in (("right", -1), ("left", 0)) if up > heights[i] + 5), "")
+def _clear_side(up: float, heights: list[float], truck: float) -> str:
+    """Where a price can stand next to the road, and not in it or behind the truck."""
+    sides = (("right", heights[-1], 100 - truck), ("left", heights[0], truck))
+    return next((side for side, road, room in sides if up > road + 5 and room > BUTTON), "")
 
 
 def _parked(left: float, heights: list[float]) -> dict:

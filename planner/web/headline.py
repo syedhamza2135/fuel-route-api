@@ -15,9 +15,8 @@ def headline(trip: Trip) -> tuple[str, str]:
     if not dip.pump.listed:
         return "No dip here.", "The price list skips this road."
     station = dip.pump.station
-    return "Buy the dip.", "It’s in {}.".format(
-        STATES[station.state] if len(trip.states) >= LONG_TRIP else station.city
-    )
+    place = STATES[station.state] if len(trip.states) >= LONG_TRIP else station.city
+    return "Buy the dip.", f"It’s in {place}."
 
 
 def cheapest(trip: Trip):

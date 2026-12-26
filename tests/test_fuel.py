@@ -233,25 +233,39 @@ def check_the_reason(stop, plan, question):
         assert int(found[1]) == len([p for p in stop.choices if p.price < pump.price]) > 0
         assert int(found[2]) == len(stop.choices)
 
-    said = stop.why_this_much
+    check_the_order(stop, plan, asked)
+
+
+def check_the_order(stop, plan, asked):
+    said, pump = stop.order, stop.pump
+    assert stop.why == f"{said} {stop.why_here}"
+    what = re.match(r"(Fill up|Buy (only )?([\d.]+) gallons?)\. ", said)
+    assert (what[1] == "Fill up") == (stop.tank_after * 10 + pump.detour > 499.95)
+    if what[3]:
+        assert float(what[3]) == pytest.approx(stop.gallons, abs=0.0501)
     if stop.number == len(plan.stops):
-        assert f"to arrive with {round(plan.arrives_with, 1):g} gallon" in said
+        assert f"You’ll arrive with {round(plan.arrives_with, 1):g} gallon" in said
         return
+
     after = plan.stops[stop.number]
     difference = after.pump.price - pump.price
-    if "just enough" in said:
+    if what[2]:
         spare = after.tank_before * 10 - max(asked.reserve, after.pump.detour)
         assert abs(spare) < 0.1, "that was more than just enough"
-        assert ("less" in said) == (difference <= -0.005)
-    elif "Fills up" in said:
-        assert stop.tank_after * 10 + pump.detour > 499.9
-        assert ("more" in said) == (difference > 0.005)
+        assert difference < 0
+        assert stop.gallons < 25.01
+    if "Nothing on this road is cheaper" in said:
+        assert pump.price == min(p.price for p in plan.pumps)
+        assert difference > 0
+        return
+    if "costs the same" in said:
+        assert abs(difference) < 0.0051
     else:
-        assert "which charges the same" in said
-        assert abs(difference) < 0.01
-    if cents := re.search(r"costs (\d+)¢ (less|more)", said):
-        assert int(cents[1]) == round(abs(difference) * 100)
-        assert (cents[2] == "more") == (difference > 0)
+        dollars, cents, way = re.search(r"It’s (?:\$([\d.]+)|(\d+)¢) (less|more)", said).groups()
+        shown = float(dollars) * 100 if dollars else int(cents)
+        assert shown == pytest.approx(abs(difference) * 100, abs=0.501)
+        assert (way == "more") == (difference > 0)
+    assert after.pump.station.city in said
 
 
 # --- One of each sentence ---------------------------------------------------------------------
@@ -260,11 +274,10 @@ def check_the_reason(stop, plan, question):
 def test_fills_up_where_it_is_cheap_and_buys_little_where_it_is_dear():
     plan = plan_fuel(road(900), price_list((100, 3.0), (400, 4.0), (700, 2.5)), truck())
     assert prices_at(plan) == [(100, 3.0), (400, 4.0), (700, 2.5)]
-    assert [stop.why for stop in plan.stops] == [
-        "The only listed station within reach. Fills up, because the next stop costs $1.00 more.",
-        "The only listed station within reach. Buys just enough to reach Town 3, where it costs "
-        "$1.50 less.",
-        "The only listed station within reach. Buys enough to arrive with 25 gallons.",
+    assert [stop.order for stop in plan.stops] == [
+        "Fill up. It’s $1.00 more in Town 2.",
+        "Buy only 12.6 gallons. It’s $1.50 less in Town 3.",
+        "Buy 42.5 gallons. You’ll arrive with 25 gallons left.",
     ]
 
 

@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from ..problems import TripProblem
+from ..web.profile import closed_road
 
 PROBLEM_JSON = "application/problem+json"
 
@@ -71,7 +72,7 @@ def not_found(request, exception=None):
     if request.path.startswith("/api/"):
         detail = f"There is nothing at {request.path}. The docs at /api/docs list what there is."
         return _json(TripProblem("not_found", detail, 404))
-    return render(request, "planner/not_found.html", status=404)
+    return render(request, "planner/not_found.html", {"road": closed_road()}, status=404)
 
 
 def bad_request(request, exception=None):

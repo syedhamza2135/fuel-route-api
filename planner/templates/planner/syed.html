@@ -3,7 +3,7 @@
     <h2 id="who">My road has a dip too</h2>
     <p>I’m Syed Hamza, and I build software. Life is like a chart. It has ups and downs, peaks and valleys.</p>
   </div>
-  <div class="life" data-life tabindex="0" role="region" aria-label="My road, from left to right">
+  <div class="life" data-life data-heights="{{ life.heights|join:" " }}" tabindex="0" role="region" aria-label="My road, from left to right">
     <div class="road east">
       <div class="ground" aria-hidden="true">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="asphalt" d="{{ life.surface }}"/></svg>

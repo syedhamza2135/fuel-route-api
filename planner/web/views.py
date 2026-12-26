@@ -18,7 +18,7 @@ from ..trip import Trip, TripRequest, plan_trip
 from .atlas import drawing
 from .headline import cheapest, headline, trouble
 from .picture import picture
-from .profile import profile
+from .profile import closed_road, profile
 from .story import life
 
 EXAMPLES = [
@@ -49,6 +49,7 @@ def trip_page(request):
     context |= {
         "problem": found,
         "headline": trouble(found, asked),
+        "road": closed_road(),
         "wrong": found.extra.get("field"),
         "suggestions": [
             {"name": name, "url": _page_url(asked | {found.extra["field"]: name})}
@@ -98,7 +99,11 @@ def _show(trip: Trip, page: str) -> dict[str, Any]:
         "options": options,
         "recommended": next(option for option in options if option["option"].recommended),
         "one_more": next(
-            (o for o in options if o["option"].stops == len(trip.fuel.stops) + 1 and o["saves"] > 0),
+            (
+                o
+                for o in options
+                if o["option"].stops == len(trip.fuel.stops) + 1 and o["saves"] > 0
+            ),
             None,
         ),
         "careless": trip.fuel.careless

@@ -5,12 +5,13 @@
 {% block head %}<link rel="modulepreload" href="{% get_static_prefix %}planner/road.js">
   <script src="{% static 'planner/page.js' %}" type="module"></script>
   <script src="{% static 'planner/map.js' %}" type="module"></script>
-  <script src="{% static 'planner/drive.js' %}" type="module"></script>{% endblock %}
+  <script src="{% static 'planner/drive.js' %}" type="module"></script>
+  <script src="{% static 'planner/life.js' %}" type="module"></script>{% endblock %}
 
 {% block body %}
 <p class="sr" role="status" id="announce"></p>
 <div class="trip" id="trip">
-  <div class="hero">
+  <div class="hero" style="--dip:{{ road.dip }}">
     <header class="bar">
       {% if trip %}<a class="skip" href="#stops">Skip to the fuel stops</a>{% endif %}
       {% include "planner/logo.html" %}
@@ -37,7 +38,7 @@
       {% if trip %}
       <div class="total">
         <p class="dollars">{% if trip.fuel.estimated_cost %}<small>about</small> {% endif %}<b data-spent>${% if trip.fuel.stops %}{{ trip.fuel.cost|floatformat:2|intcomma }}{% else %}0{% endif %}</b></p>
-        <p data-live hidden></p>
+        <p data-live hidden><span></span> <span></span></p>
         <p data-sum>{% if trip.fuel.stops %}buys the fuel for all {{ trip.road.length|floatformat:0|intcomma }} miles, in {{ trip.fuel.stops|length }} stop{{ trip.fuel.stops|length|pluralize }}.{% if trip.fuel.saved and trip.fuel.saved >= 1 %} <strong>${{ trip.fuel.saved|floatformat:0|intcomma }} less</strong> than filling up whenever the tank runs low.{% endif %}{% else %}The fuel in the tank covers all {{ trip.road.length|floatformat:0|intcomma }} miles from {{ trip.start.name }} to {{ trip.finish.name }}.{% endif %}</p>
       </div>
       {% for note in trip.notes %}<p class="note">{{ note }}</p>{% endfor %}
@@ -51,15 +52,14 @@
       {% endif %}
     </main>
 
-    <figure class="plan" style="--ratio:{{ map.ratio }}">
+    <div class="corner"><figure class="plan" style="--ratio:{{ map.ratio }}">
       {% include "planner/map.svg" %}
       {% for end in map.ends %}<i class="end {{ end.side }}" style="left:{{ end.left }}%;top:{{ end.top }}%"><span>{{ end.town }}</span></i>{% endfor %}
       {% for sign in map.stops %}<i class="dot{% if sign.stop == dip and sign.stop.pump.listed %} dip{% endif %}{% if not sign.stop.pump.listed %} guess{% endif %}" style="left:{{ sign.left }}%;top:{{ sign.top }}%" data-stop="{{ sign.stop.number }}" aria-hidden="true"><b>{{ sign.stop.number }}</b></i>{% endfor %}
-      {% if trip %}<i class="me-here" data-here hidden></i>
-{% endif %}
-    </figure>
+      {% if trip %}<i class="me-here" data-here hidden></i>{% endif %}
+    </figure></div>
 
-    {% if trip %}{% include "planner/road.html" %}{% endif %}
+    {% include "planner/road.html" %}
   </div>
   {{ for_scripts|json_script:"trip-data" }}
   {% if trip %}

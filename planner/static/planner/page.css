@@ -45,11 +45,16 @@ sup { font-size: .62em; line-height: 0; vertical-align: .5em; }
 .hero {
   position: relative;
   display: grid;
-  grid-template: "bar bar" auto "say plan" auto "road road" minmax(18rem, 1fr) / minmax(0, 1.25fr) minmax(0, 1fr);
+  /* However cheap the dip is, its sign stays clear of the words above it. */
+  --truck: clamp(8.5rem, min(14vw, 24vh), 13rem);
+  --road: calc((.92 * var(--truck) + 2.1rem) / (1 - var(--dip, .4)));
+  grid-template: "bar bar" auto "say plan" auto "road road" minmax(var(--road), 1fr) / minmax(0, 1.25fr) minmax(0, 1fr);
   min-height: 100svh;
   background: var(--sign);
   overflow: clip;
 }
+/* The country is bigger than its corner. Under the words it fades out. */
+.hero::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, var(--sign) 45%, #ffcd0000 57%); pointer-events: none; }
 .bar {
   grid-area: bar;
   display: flex;
@@ -106,14 +111,16 @@ h1 {
 h1 span { display: block; }
 .on-the-road h1 { font-size: calc(var(--size) * .655); }
 .on-the-road .dollars { min-width: 3.9em; }
+[data-live] span { display: block; }
 
 .total { min-height: calc(2 * 1.35 * 1.0625rem + .8rem); display: flex; align-items: baseline; gap: 1.1rem; max-width: 43rem; margin-top: clamp(1rem, 2.6vh, 1.8rem); font-weight: 550; line-height: 1.35; }
 .dollars { font-size: clamp(2.2rem, 3.4vw, 3.3rem); font-weight: 900; letter-spacing: -.045em; line-height: 1; white-space: nowrap; }
 .dollars small { font-size: .5em; letter-spacing: -.02em; }
 .note { max-width: 40rem; margin-top: .6rem; font-size: .98rem; font-weight: 600; }
-.syed { max-width: 35rem; margin-top: .9rem; }
+.syed { max-width: 40rem; margin-top: .9rem; text-wrap: pretty; }
 .syed a { font-weight: 700; white-space: nowrap; }
-.plan { grid-area: plan; position: relative; align-self: start; justify-self: end; width: min(91% - var(--side), 21rem * var(--ratio)); margin: clamp(.8rem, 4vh, 3rem) calc(var(--side) + .6rem) 0 0; z-index: 2; }
+.corner { grid-area: plan; container-type: size; display: grid; align-items: center; margin: clamp(.8rem, 3vh, 2rem) calc(var(--side) + 1rem) 5.2rem 9%; z-index: 0; }
+.plan { position: relative; width: min(100cqw, 100cqh * var(--ratio)); margin-left: auto; }
 .atlas { width: 100%; height: auto; overflow: visible; }
 .atlas .land { fill: var(--sun); }
 .atlas .borders { fill: none; stroke: var(--tar); stroke-opacity: .3; stroke-width: calc(1.500px * var(--unit)); stroke-linejoin: round; }
@@ -126,7 +133,9 @@ h1 span { display: block; }
 
 /* --- The road, whose height is the price of a gallon ----------------------------------------- */
 
-.road { grid-area: road; position: relative; --truck: clamp(8.5rem, 14vw, 13rem); }
+.stretch { grid-area: road; position: relative; z-index: 2; }
+.window, .road { height: 100%; }
+.road { position: relative; }
 .ground { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(transparent 20%, var(--tar) 20%); }
 .ground svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ground path { vector-effect: non-scaling-stroke; fill: none; }
@@ -153,12 +162,10 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .key { position: absolute; right: var(--side); bottom: 100%; max-width: 21rem; font-size: .92rem; font-weight: 600; line-height: 1.35; text-align: right; text-wrap: balance; }
 .post { position: absolute; z-index: 1; width: 3px; height: 2.1rem; margin-left: -1.5px; background: var(--tar); text-decoration: none; }
 .post b { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: .2rem .5rem; border-radius: .25rem; background: var(--tar); color: #fff; font-size: .98rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
-.post.last b { translate: -86% 0; }
-.post.first b { translate: -14% 0; }
 .post:hover, .post:focus-visible { z-index: 4; }
 .post:hover b { color: var(--sign); }
 .post.dip { height: calc(var(--truck) * .62 + 1.1rem); }
-.post.dip svg { position: absolute; left: 50%; bottom: calc(100% + 1.55rem); width: 4.6rem; height: 4.6rem; translate: -50% 0; }
+.post.dip svg { position: absolute; left: 50%; bottom: calc(100% + .95rem); width: calc(.3 * var(--truck) + .3rem); height: auto; translate: -50% 0; }
 .truck { position: absolute; z-index: 2; width: var(--truck); translate: -52.7% 0; rotate: var(--lean, 0deg); transform-origin: 52.7% 100%; margin-bottom: -2px; }
 .wheel { rotate: var(--turn, 0rad); }
 .road { cursor: grab; touch-action: pan-y; user-select: none; }
@@ -169,7 +176,7 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .tip b { color: var(--sign); font-weight: 800; }
 @media (prefers-reduced-motion: no-preference) {
   /* The page opens with an empty truck in the dip, and it fills up. */
-  .road:not(.driven) #in-the-tank rect { animation: fill-up 1.5s .7s cubic-bezier(.3, 0, .2, 1) backwards; }
+  .road:not(.driven) [data-truck] clipPath rect { animation: fill-up 1.5s .7s cubic-bezier(.3, 0, .2, 1) backwards; }
   @keyframes fill-up { from { transform: translateY(92px); } }
   .post.on b { animation: ring .5s; }
   @keyframes ring { 40% { scale: 1.25; } }
@@ -179,7 +186,7 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .dot.on { scale: 1.25; }
 .lorry { width: 100%; height: auto; overflow: visible; }
 .road:not(.west) .lorry { scale: -1 1; translate: 5.4% 0; }
-.drive { position: absolute; z-index: 3; bottom: 2.9rem; translate: -50% 0; display: flex; align-items: center; gap: 1rem; color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; }
+.drive { position: absolute; z-index: 3; bottom: 2.9rem; left: clamp(var(--side) + 11.8rem, var(--at, 50%), 100% - var(--side) - 11.8rem); translate: -50% 0; display: flex; align-items: center; gap: 1rem; color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; }
 .drive button { display: inline-flex; align-items: center; gap: .6rem; height: 2.9rem; padding: 0 1.4rem 0 1.15rem; border-radius: 9rem; background: var(--sign); color: var(--tar); font-weight: 800; }
 .drive button:hover { background: #fff; }
 .drive svg { width: 1rem; fill: currentColor; }
@@ -194,7 +201,7 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .end { position: absolute; }
 .end::before { content: ""; position: absolute; width: .8rem; height: .8rem; translate: -50% -50%; border-radius: 50%; background: var(--sign); border: 4px solid var(--tar); }
 .end span { position: absolute; font-size: .95rem; font-weight: 800; white-space: nowrap; line-height: 1; }
-.end.south span { top: .8rem; } .end.north span { bottom: .8rem; }
+.end.south span { top: 1.05rem; } .end.north span { bottom: 1.05rem; }
 .end.east span { right: -.8rem; } .end.west span { left: -.8rem; }
 
 /* --- What to do at each stop ----------------------------------------------------------------- */
@@ -267,9 +274,9 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 .life .road { --truck: clamp(8rem, 12.5vw, 11.5rem); }
 .life .post b { font-size: .95rem; }
 .life .post.dip { height: 6.5rem; }
-.life .post.dip svg { bottom: 100%; }
+.life .post.dip svg { bottom: calc(100% - 4px); }
 .life .post.now { height: calc(var(--truck) * .62 + 1.4rem); }
-.life ol { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--tar); color: #fff; }
+.life ol { padding: 0 calc(var(--side) - 1.1rem); display: grid; grid-template-columns: repeat(7, 1fr); background: var(--tar); color: #fff; }
 .life li { padding: 1.4rem 1rem 0 1.1rem; font-size: .98rem; line-height: 1.42; }
 .life li p + p { margin-top: .6rem; }
 .life li a { color: var(--sign); font-weight: 700; }
@@ -285,3 +292,109 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 .foot { padding: 2rem var(--side) 2.6rem; background: var(--tar); color: #b9b9b9; font-size: .95rem; border-top: 1px solid #333; }
 .foot p { max-width: 50rem; }
 .foot p + p { margin-top: .6rem; }
+
+/* --- The API page -------------------------------------------------------------------------------- */
+
+.docs { background: var(--sign); }
+.docs main { padding: clamp(1.5rem, 6vh, 4rem) var(--side) clamp(3rem, 9vh, 6rem); font-size: 1.15rem; }
+.docs h1 { font-size: clamp(2.7rem, 7.2vw, 6.4rem); min-height: 0; margin-bottom: 1.8rem; }
+.docs p { max-width: 41rem; }
+.docs pre { width: fit-content; max-width: 100%; margin: 1.6rem 0; padding: 1rem 1.3rem; overflow-x: auto; border-radius: .55rem; background: var(--tar); color: #fff; font-size: 1rem; }
+.docs .links { margin-top: 1.2rem; }
+.calls { max-width: 76rem; margin: 0 auto; padding: 2.5rem var(--side) 5rem; }
+.calls .swagger-ui, .calls .swagger-ui :is(.opblock-tag, .opblock .opblock-summary-description, .info .title, .btn, label, table thead tr :is(td, th), .parameter__name, .response-col_status) { font-family: "Schibsted Grotesk", sans-serif; }
+.calls .swagger-ui .info { display: none; }
+.calls .swagger-ui .wrapper { padding: 0; }
+.calls .swagger-ui .scheme-container { padding: 0 0 1rem; box-shadow: none; }
+#calls .opblock-tag { border: 0; font-size: 1.9rem; font-weight: 900; letter-spacing: -.03em; color: var(--tar); }
+#calls .opblock { border: 2px solid var(--tar); border-radius: .45rem; background: none; box-shadow: none; }
+#calls .opblock .opblock-summary { border-color: var(--tar); }
+#calls .opblock .opblock-summary-method { background: var(--tar); color: var(--sign); text-shadow: none; }
+#calls .opblock .opblock-section-header { background: #f1f1f1; box-shadow: none; }
+#calls .opblock .tab-header .tab-item.active h4 span::after { background: var(--sign); }
+#calls .btn.execute { background: var(--sign); border-color: var(--tar); color: var(--tar); }
+
+/* --- Somebody asked for a trip that doesn't work ----------------------------------------------- */
+
+.problem { max-width: 38rem; margin-top: 1.4rem; font-size: 1.2rem; font-weight: 600; outline: 0; }
+.did-you-mean { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.did-you-mean > * { padding: .55rem 1rem; border-radius: .35rem; background: var(--tar); color: #fff; font-size: 1.05rem; font-weight: 700; text-decoration: none; }
+.did-you-mean > :hover { color: var(--sign); }
+.examples { margin-top: 1.2rem; }
+
+/* --- Smaller windows ---------------------------------------------------------------------------- */
+
+@media (max-width: 80rem) {
+  .bar nav { gap: 1rem; font-size: .92rem; }
+  .field input { width: clamp(6rem, 11vw, 10rem); }
+}
+@media (max-width: 68rem) {
+  .life { overflow-x: auto; scroll-snap-type: x proximity; }
+  .life > * { width: 84rem; }
+  .life li { scroll-snap-align: center; }
+}
+@media (max-width: 60rem) {
+  :root { --side: 1.15rem; }
+  .hero { grid-template: "bar" auto "voice" auto "total" auto "road" auto "syed" auto "plan" auto / minmax(0, 1fr); min-height: 0; }
+  .hero::before { display: none; }
+  .bar { display: grid; grid-template-columns: auto 1fr; gap: .7rem 1rem; padding: .7rem var(--side); }
+  .logo svg { width: 2.9rem; height: 2.9rem; }
+  nav { justify-self: end; }
+  .ask { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template: "from swap to" 2.9rem "tank tank go" 3.1rem / minmax(0, 1fr) 2.2rem minmax(0, 1fr); height: auto; }
+  .field label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .field input { width: 100%; padding: 0 .3rem 0 1rem; }
+  .swap { width: 2.2rem; }
+  .places { max-width: calc(100vw - 2 * var(--side)); }
+  .field:nth-of-type(2) .places { left: auto; right: 0; }
+  .more { grid-area: tank; border-top: 1px solid #3a3a3a; }
+  .more summary { flex: 1; padding: 0 1rem; }
+  .more > div { left: 0; right: auto; width: calc(100vw - 2 * var(--side)); }
+  .go { grid-area: go; }
+
+  .say { display: contents; }
+  .say > * { margin-inline: var(--side); }
+  h1 { --size: clamp(2.9rem, 14.5vw, 6rem); grid-area: voice; min-height: calc(2.6 * var(--size)); margin-top: .5rem; }
+  .on-the-road h1 { font-size: calc(var(--size) * .75); }
+  .total { grid-area: total; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .7rem; min-height: 6.4rem; align-content: start; }
+  .note { grid-area: syed; }
+  .syed { grid-area: syed; margin-top: 1.4rem; }
+  .syed, .note { position: relative; z-index: 2; } /* the country can be bigger than its place */
+  .note + .syed { grid-area: auto; grid-column: 1; }
+  .problem, .problem + .examples { grid-column: 1; }
+  .corner { container-type: inline-size; margin: 4.6rem 2.4rem 3.4rem 2rem; }
+  .plan { width: min(100cqw, 21rem * var(--ratio)); margin-inline: auto; }
+
+  .stretch { z-index: 1; display: flex; flex-direction: column; }
+  .key { order: 1; position: static; max-width: none; padding: .2rem var(--side) 1.1rem; background: var(--tar); color: #fff; text-align: left; font-weight: 500; }
+  .window { height: 24.5rem; margin-top: -5rem; padding-top: 5rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .window .road { width: max(100%, 62rem); touch-action: auto; }
+  .window .truck { scroll-initial-target: nearest; }
+  .town { display: none; }
+  .drive { left: 50%; bottom: 6.4rem; }
+  .drive .from { font-size: .88rem; }
+
+  .stops { display: flex; flex-direction: column; padding-top: 3rem; }
+  .list { display: contents; }
+  .list > * { margin-inline: var(--side); }
+  .stops ol { order: 2; }
+  .stops ol ~ * { order: 3; }
+  .street { order: 1; height: 34vh; height: 34svh; z-index: 2; margin-top: 1.4rem; border-block: 3px solid var(--tar); }
+  .stop { scroll-margin-top: 38svh; }
+  .stop:first-child { border-top: 0; }
+  .tools { margin-bottom: 3rem; }
+  .options, .api { grid-template-columns: minmax(0, 1fr); }
+  .bars div { padding: .7rem .9rem; }
+  .syed-road { background: linear-gradient(var(--sign) 26rem, var(--tar) 26rem); }
+  .life .road { height: 18rem; }
+  .behind { padding-inline: .8rem; }
+}
+@media (max-width: 26rem) {
+  .drive { gap: .7rem; }
+  .drive .from { width: 9.5rem; white-space: normal; line-height: 1.2; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media print {
+  .bar, .stretch, .street, .tools, .options, .api, .syed-road, .foot { display: none !important; }
+  .hero { display: block; min-height: 0; background: none; }
+  .stop { break-inside: avoid; }
+}

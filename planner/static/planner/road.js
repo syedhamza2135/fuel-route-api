@@ -48,8 +48,8 @@ export class Road {
     this.miles = this.miles.map((mile) => mile * scale);
   }
 
-  /** Where the road is at this mile, and what share of the drawn line that is. */
-  at(mile) {
+  /** What share of the drawn line lies behind this mile. */
+  share_at(mile) {
     let [low, high] = [0, this.miles.length - 1];
     while (high - low > 1) {
       const middle = (low + high) >> 1;
@@ -58,19 +58,36 @@ export class Road {
     }
     const step = this.miles[high] - this.miles[low];
     const share = step ? Math.min(Math.max((mile - this.miles[low]) / step, 0), 1) : 0;
-    const between = (a, b) => a + (b - a) * share;
-    const [a, b] = [this.points[low], this.points[high]];
-    return {
-      at: [between(a[0], b[0]), between(a[1], b[1])],
-      along: between(this.drawn[low], this.drawn[high]) / this.drawn.at(-1),
-    };
+    return (this.drawn[low] + (this.drawn[high] - this.drawn[low]) * share) / this.drawn.at(-1);
   }
+}
 
-  /** Which way the road goes from one mile to another, in degrees from north. */
-  heading(from, to) {
-    const { at: a } = this.at(Math.max(from, 0));
-    const { at: b } = this.at(Math.min(to, this.length));
-    const east = (b[0] - a[0]) * Math.cos(radians((a[1] + b[1]) / 2));
-    return (Math.atan2(east, b[1] - a[1]) * 180) / Math.PI;
-  }
+// --- The truck ----------------------------------------------------------------------------------
+
+const [FRONT, BACK, WHEEL] = [62 / 260, 212.5 / 260, 17 / 260]; // of its length
+const [TOP, BODY] = [33, 92]; // where the painted body begins in truck.svg, and how high it is
+
+/** Pulls away and brakes, like a truck does. From 0 to 1. */
+export const gently = (share) => share * share * (3 - 2 * share);
+
+/** Puts it on a road with both axles on the ground. All places are in percent of the picture. */
+export function stand(truck, left, height_at, west) {
+  const { clientWidth: width, clientHeight: height } = truck.parentElement;
+  const long = (100 * truck.offsetWidth) / width;
+  const [front, back] = west ? [FRONT, BACK] : [1 - BACK, 1 - FRONT];
+  const middle = (front + back) / 2;
+  const at = Math.min(Math.max(left, long * middle), 100 - long * (1 - middle));
+  const [one, two] = [front, back].map((axle) => height_at(at + (axle - middle) * long));
+  const lean = Math.atan2(((one - two) * height) / 100, (back - front) * truck.offsetWidth);
+  const turn = (left * width) / 100 / (WHEEL * truck.offsetWidth);
+  truck.style.left = `${at}%`;
+  truck.style.bottom = `${(one + two) / 2}%`;
+  truck.style.setProperty("--lean", `${lean}rad`);
+  truck.style.setProperty("--turn", `${west ? turn : -turn}rad`); // going east it is a mirror image
+}
+
+/** Paint is fuel. 1 is a full tank. */
+export function paint(truck, share) {
+  const level = Math.min(Math.max(share, 0), 1);
+  truck.querySelector("clipPath rect").setAttribute("y", TOP + BODY * (1 - level));
 }

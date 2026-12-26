@@ -3,23 +3,26 @@
   <div>
     <h2 id="api">It’s an API first</h2>
     <p>One request gets you the road, the stops, the total and a reason for every stop. You don’t need a key.</p>
-    <p>{% if trip.calls %}This trip took {{ trip.took_ms }} ms and {{ trip.calls|length|apnumber }} call{{ trip.calls|length|pluralize }} to an outside service.{% else %}This trip took {{ trip.took_ms }} ms. The road was known already, so there was no call to an outside service.{% endif %}</p>
+    <p>{% if trip.calls %}This trip took {{ trip.took_ms|intcomma }} ms and {{ trip.calls|length|apnumber }} call{{ trip.calls|length|pluralize }} to an outside service.{% else %}This trip took {{ trip.took_ms|intcomma }} ms. Its road was here already, so nobody else had to be asked.{% endif %}</p>
     <p class="links"><a href="{% url 'docs' %}">Read the docs</a> <a href="https://github.com/syedhamza2135/fuel-route-api">Read the code</a> <a href="{{ json_url }}">See this trip as JSON</a></p>
   </div>
-  <pre tabindex="0" aria-label="The request and a part of the answer"><code><b>GET</b> {{ json_url|urlizetrunc:0|striptags }}
+  <pre tabindex="0" aria-label="The request and some of the answer" data-answer><code><b>GET</b> {{ json_url }}
 
 {
-  "distance_miles": <i>{{ trip.road.length|floatformat:1 }}</i>,
-  "fuel": {
-    "total_cost": <i>{{ trip.fuel.cost|floatformat:2 }}</i>, …
-  },
-  "stops": [
-    {% if dip %}…,
+  "distance_miles": <i>{{ trip.road.length|rounded:1 }}</i>,
+  "total_fuel_cost": <i>{{ trip.fuel.cost|rounded:2 }}</i>,{% if dip %}
+  "stops": [{% if dip.number > 1 %}
+    …,{% endif %}
     {
+      "number": <i>{{ dip.number }}</i>,
       "city": <i>"{{ dip.pump.station.city }}"</i>,
-      "price_per_gallon": <i>{{ dip.pump.price|floatformat:3 }}</i>,
-      "why": <i>"{{ dip.why }}"</i>, …
-    }, …{% endif %}
-  ], …
+      "state": <i>"{{ dip.pump.station.state }}"</i>,
+      "price": <i>{{ dip.pump.price }}</i>,
+      "why": <i>"{{ dip.why }}"</i>,
+      …
+    }{% if dip.number < trip.fuel.stops|length %},
+    …{% endif %}
+  ],{% endif %}
+  …
 }</code></pre>
 </section>

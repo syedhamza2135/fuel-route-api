@@ -14,7 +14,8 @@ from django.template.defaultfilters import floatformat
 
 from planner.trip import TripRequest, plan_trip
 from planner.web.atlas import drawing, project
-from planner.web.driver import CODE, LOG
+from planner.web.profile import profile
+from planner.web.story import CHAPTERS, CODE, README
 from planner.web.views import EXAMPLES
 
 pytestmark = pytest.mark.django_db
@@ -84,7 +85,8 @@ def visit(client):
 def test_opens_on_an_example_without_asking_anyone(visit, internet):
     page = visit()
     assert page.response.status_code == 200
-    assert page.words("h1") == "New York, NY to Los Angeles, CA"
+    assert page.words("h1") == "Buy the dip. It’s in Nebraska."
+    assert [box["value"] for box in page.all("input")[:2]] == ["New York, NY", "Los Angeles, CA"]
     assert "s-maxage" in page.response["Cache-Control"], "a CDN can keep it"
     assert internet.asked == []
 
@@ -95,19 +97,30 @@ def test_the_page_says_the_same_as_the_api(visit, client, asked):
     cost, stops = f"${answer['total_fuel_cost']:,.2f}", answer["stops"]
     assert page.words("p", "dollars") == cost
     assert cost in page.words("title")
-    assert f"${answer['saved']:,.0f} less" in page.words("section", "total")
-    assert f"{answer['distance_miles']:,.0f} miles at 10 mpg" in page.words("p", "adds-up")
+    total = page.words("div", "total")
+    assert f"${answer['saved']:,.0f} less" in total
+    assert f"{answer['distance_miles']:,.0f} miles, in {len(stops)} stop" in total
 
-    rows = page.all("summary")[1:]  # the first one folds a part of the form
-    assert len(rows) == len(stops)
-    for row, reason, stop in zip(rows, page.all("div", "reason"), stops, strict=True):
+    rows = page.all("li", "stop")
+    for row, stop in zip(rows, stops, strict=True):
         says = " ".join(row["text"].split())
-        assert says.startswith(f"{stop['number']} Stop {stop['number']}: {stop['city']}")
-        assert _miles("Mile", says) == pytest.approx(stop["mile"], abs=0.55)  # rounded twice
-        assert f"${stop['price']:.3f}" in says
-        assert f"{floatformat(stop['gallons'], 1)} gal, ${stop['cost']:.2f}" in says
-        assert stop["why"] in reason["text"]
-        assert stop["name"] in reason["text"]
+        assert says.startswith(f"${stop['price']:.3f} {stop['city']}, {stop['state']}, mile ")
+        assert _miles("mile", says) == pytest.approx(stop["mile"], abs=0.55)  # rounded twice
+        assert stop["why"] in says
+        assert f"{floatformat(stop['gallons'], 1)} gallons at {stop['name']}" in says
+        assert f"cost ${stop['cost']:.2f}." in says
+
+
+@pytest.mark.parametrize("asked", [DALLAS_HOUSTON, NEW_YORK_LOS_ANGELES], ids=["short", "long"])
+def test_the_answer_on_the_page_is_what_the_api_says(visit, client, asked):
+    (example,) = [box for box in visit(**asked).all("pre") if "data-answer" in box]
+    request, _, shown = example["text"].partition("\n")
+    answer = client.get(request.removeprefix("GET ")).json()
+    there = {**answer, **min(answer["stops"], key=lambda stop: stop["price"])}
+    lines = re.findall(r'^ *("\w+": .*?),?$', shown, re.M)
+    fields = json.loads("{" + ",".join(line for line in lines if not line.endswith("[")) + "}")
+    assert {"distance_miles", "total_fuel_cost", "price", "why"} <= fields.keys()
+    assert fields == {name: there[name] for name in fields}
 
 
 def _miles(word: str, text: str) -> int:
@@ -133,9 +146,9 @@ def test_every_option_is_a_link_to_that_plan(visit, stop_cost):
     options, cost = page.links("options"), _dollars(page.words("p", "dollars"))
     assert len(options) >= 5
     for says, url in options.items():
-        stops, sign, dollars = re.fullmatch(r"(\d+) stops?, ([+\u2212]?)(\$[\d.]+)", says).groups()
+        stops, sign, dollars = re.fullmatch(r"(\d+) stops? ([+\u2212]?)(\$[\d.]+)", says).groups()
         there = visit(url)
-        assert len(there.all("details")[1:]) == int(stops)
+        assert len(there.all("li", "stop")) == int(stops)
         more = {"": 0, "+": _dollars(dollars), "\N{MINUS SIGN}": -_dollars(dollars)}[sign]
         assert _dollars(there.words("p", "dollars")) == pytest.approx(cost + more)
 
@@ -180,13 +193,16 @@ def test_the_drive_goes_by_the_same_numbers(visit, client):
             (stop["mile"], stop["tank_before"], stop["tank_after"]), abs=0.051
         )
     assert (drive["gallons"], drive["tank"], drive["mpg"], drive["reserve"]) == (25, 50, 10, 25)
+    assert trip["stops"][drive["dip"]]["price"] == min(stop["price"] for stop in trip["stops"])
 
 
 def test_a_trip_without_a_stop(visit):
     page = visit(**DALLAS_HOUSTON, start_gallons=50)
+    assert page.words("h1") == "Keep driving. The tank covers it."
     assert page.words("p", "dollars") == "$0"
-    assert page.words("p", "adds-up").startswith("No stop needed.")
-    assert "Fuel in the tank" in page.words("section", "stops")
+    assert "The fuel in the tank covers all 240 miles" in page.words("div", "total")
+    assert page.words("div", "list").endswith("Arrive in Houston, TX with 26 gallons.")
+    assert not page.all("li", "stop")
     assert not page.all(kind="options")
     assert not page.all(kind="sheet-to-copy")
 
@@ -194,13 +210,33 @@ def test_a_trip_without_a_stop(visit):
 def test_a_trip_where_the_price_list_has_no_stations(visit, internet):
     internet.has_roads("san_francisco_los_angeles")
     page = visit(**CALIFORNIA)
-    assert page.words("p", "dollars").startswith("About $")
-    assert page.words("figure", "chart").startswith("No listed prices on this road")
-    signs = page.all(kind="service-sign")
-    assert len(signs) == 3, "one in the list, one on the map and one on the chart"
-    assert all("guess" in sign["class"] for sign in signs)
+    assert page.words("h1") == "No dip here. The price list skips this road."
+    assert page.words("p", "dollars").startswith("about $")
+    assert page.words("p", "no-prices") == "No prices listed"
+    for tag, kind in (("a", "post"), ("i", "dot"), ("li", "stop")):
+        (sign,) = page.all(tag, kind)
+        assert "guess" in sign["class"]
+        assert "dip" not in sign["class"].split()
     assert "gallons at about $" in page.words("pre", "sheet-to-copy")
     assert "is an estimate" in page.words("pre", "sheet-to-copy")
+
+
+@pytest.mark.parametrize(
+    ("asked", "town"),
+    [
+        (NEW_YORK_LOS_ANGELES, "Nebraska"),
+        (DALLAS_HOUSTON, "Wilmer"),
+        ({"start": "Detroit, MI", "finish": "Buffalo, NY"}, "Ohio"),
+    ],
+)
+def test_the_headline_names_the_place_with_the_cheapest_stop(visit, asked, town):
+    """Far away, a state says more than a small town. Close by, it's the other way around."""
+    page = visit(**asked)
+    assert page.words("h1") == f"Buy the dip. It’s in {town}."
+    prices = [_dollars(" ".join(sign["text"].split())) for sign in page.all("b", "board")]
+    (dip,) = page.all("li", "dip")
+    assert f"${min(prices):.3f}" in dip["text"]
+    assert int(dip["data-stop"]) == prices.index(min(prices)) + 1
 
 
 def test_empty_boxes_and_words_we_do_not_know_are_ignored(visit):
@@ -215,6 +251,7 @@ def test_a_problem_is_explained_next_to_the_form(visit):
     page = visit(start="Springfield", finish="Houston, TX")
     assert page.response.status_code == 400
     assert "s-maxage" not in page.response.get("Cache-Control", "")
+    assert page.words("h1") == "Which one? There’s more than one Springfield."
     assert page.words("div", "problem").startswith("There are 27 towns called Springfield.")
     start, finish = page.all("input")[:2]
     assert (start["value"], finish["value"]) == ("Springfield", "Houston, TX")
@@ -226,16 +263,31 @@ def test_one_click_on_a_suggestion_fixes_it(visit, internet):
     internet.has_roads("dallas_houston")  # any road will do here
     suggestions = visit(start="Dallsa, TX", finish="Houston, TX").links("problem")
     assert "Dallas, TX" in suggestions
-    assert visit(suggestions["Dallas, TX"]).words("h1") == "Dallas, TX to Houston, TX"
+    assert visit(suggestions["Dallas, TX"]).all("input")[0]["value"] == "Dallas, TX"
 
 
 def test_a_wrong_number_opens_the_part_of_the_form_that_it_is_in(visit):
     page = visit(**DALLAS_HOUSTON, start_gallons="60")
     assert page.response.status_code == 400
+    assert page.words("h1") == "Hold on. That trip doesn’t work yet."
     assert "50" in page.words("div", "problem")
     assert "open" in page.all("details", "more")[0]
     (wrong,) = [box for box in page.all("input") if "aria-invalid" in box]
     assert (wrong["name"], wrong["value"]) == ("start_gallons", "60")
+
+
+def test_the_headline_says_what_kind_of_problem_it_is(visit, internet):
+    internet.will_say("photon.komoot.io", {"features": []})
+    internet.will_say("nominatim.openstreetmap.org", [])
+    nowhere = visit(start="Xyzzy Plugh, QQ", finish="Houston, TX")
+    assert nowhere.words("h1") == "Wrong turn. That’s not on my map."
+    internet.will_say("router.project-osrm.org", None)
+    internet.will_say("valhalla1.openstreetmap.de", None)
+    no_roads = visit(start="Austin, TX", finish="Houston, TX")
+    assert (no_roads.response.status_code, no_roads.words("h1")) == (
+        503,
+        "Road closed. Try again in a minute.",
+    )
 
 
 def test_what_people_type_is_never_run(client, internet):
@@ -249,7 +301,7 @@ def test_what_people_type_is_never_run(client, internet):
     assert answer.status_code == 400
 
 
-# --- The map and the chart --------------------------------------------------------------------
+# --- The map and the road ---------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
@@ -273,39 +325,43 @@ def test_the_drawn_map_shows_the_same_place_as_the_interactive_one(ends):
 
 
 @pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
-def test_the_chart_has_every_station_at_its_mile_and_price(visit, ends):
+def test_the_road_is_as_high_as_the_price(visit, ends):
     trip = plan_trip(TripRequest(*ends))
     page = visit(start=ends[0], finish=ends[1])
-    dots = re.findall(r"M([\d.]+) ([\d.]+)h0", page.all("path", "dots")[0]["d"])
-    assert len(dots) == len(trip.fuel.pumps)
-    places = {(float(x), float(y)) for x, y in dots}
-    lines = {
-        float(label["text"].strip("$")): 100 - _percent(label["style"], "bottom")
-        for label in page.all("span", "price")
-    }
-    (low, bottom), *_, (high, top) = sorted(lines.items())
-    for pump in trip.fuel.pumps:
-        across = 100 * pump.mile / trip.road.length
-        down = bottom + (pump.price - low) / (high - low) * (top - bottom)
-        near = min(abs(x - across) + abs(y - down) for x, y in places)
-        assert near < 0.25
-    assert low - 0.05 <= min(pump.price for pump in trip.fuel.pumps)
+    west = trip.finish.lng < trip.start.lng
 
-    level = re.findall(r"([\d.]+) ([\d.]+)", page.all("path", "line")[-1]["d"])
-    fuel = [(0, trip.request.start_gallons)]
-    for stop in trip.fuel.stops:
-        fuel += [(stop.pump.mile, stop.tank_before), (stop.pump.mile, stop.tank_after)]
-    fuel.append((trip.road.length, trip.fuel.arrives_with))
-    for (x, y), (mile, gallons) in zip(level, fuel, strict=True):
-        assert float(x) == pytest.approx(100 * mile / trip.road.length, abs=0.01)
-        assert 100 - float(y) == pytest.approx(100 * gallons / 50, abs=0.1)
+    def across(mile):
+        part = 6 + 88 * mile / trip.road.length
+        return 100 - part if west else part
 
-    signs = page.all("button", "service-sign")
-    for sign, stop in zip(signs, trip.fuel.stops, strict=True):
-        assert _percent(sign["style"], "left") == pytest.approx(
-            100 * stop.pump.mile / trip.road.length, abs=0.01
+    road = np.array(_points(page.all("path", "asphalt")[0]["d"]))
+    road = road[np.argsort(road[:, 0])]
+    dots = _points(page.all("path", "dots")[0]["d"])
+    lines = [(p["dollars"], p["up"]) for p in profile(trip)["prices"]]
+    (low, bottom), *_, (high, top) = lines
+    a_dollar = (top - bottom) / (high - low)
+    shown = [
+        (across(pump.mile), bottom + (pump.price - low) * a_dollar) for pump in trip.fuel.pumps
+    ]
+    for left, up in shown:
+        if up <= 99:  # the dearest ones are above the picture
+            assert min(abs(x - left) + abs(100 - y - up) for x, y in dots) < 0.12
+        assert up > 100 - np.interp(left, *road.T) - 0.1, "no station is under the road"
+    left, up = min(shown, key=lambda dot: dot[1])
+    assert up == pytest.approx(100 - np.interp(left, *road.T), abs=0.1), "it dips to the cheapest"
+    assert ("west" in page.all(kind="road")[0]["class"].split()) == west
+
+    for post, stop in zip(page.all("a", "post"), trip.fuel.stops, strict=True):
+        left = _percent(post["style"], "left")
+        assert left == pytest.approx(across(stop.pump.mile), abs=0.01)
+        assert 100 - _percent(post["style"], "bottom") == pytest.approx(
+            np.interp(left, *road.T), abs=0.05
         )
-        assert float(sign["data-from"]) <= _percent(sign["style"], "left") <= float(sign["data-to"])
+        assert post["href"] == f"#stop-{stop.number}"
+
+
+def _points(path: str) -> list[tuple[float, float]]:
+    return [(float(x), float(y)) for x, y in re.findall(r"([\d.]+) (-?[\d.]+)", path)]
 
 
 def _percent(style: str, name: str) -> float:
@@ -340,26 +396,26 @@ def test_the_picture_names_every_stop(client, asked):
 # --- The other pages --------------------------------------------------------------------------
 
 
-def test_the_driver_page_can_prove_what_it_says(visit):
-    """Every claim has a link next to it, and every link goes somewhere."""
-    page, repo = visit("/driver"), settings.BASE_DIR
-    says = page.words()
-    for entry in LOG:
-        assert entry.what in says
-        assert entry.here in says
-        words, url = entry.proof
-        assert {"text": words, "href": url}.items() <= {
-            key: value for a in page.all("a") if a["text"] == words for key, value in a.items()
-        }.items()
+def test_my_road_goes_past_things_that_exist(visit):
+    """Every chapter links to the part of this project that it is about."""
+    page, repo = visit(), settings.BASE_DIR
+    says = page.words("section", "syed-road")
+    links = {a["text"]: a["href"] for a in page.all("a")}
+    for chapter in CHAPTERS:
+        assert chapter.words in says
+        words, url = chapter.link
+        assert links[words] == url
         if url.startswith(CODE):
-            path, _, heading = url.removeprefix(CODE).partition("#")
-            assert (repo / path).is_file()
-            assert not heading or heading in _headings(repo / path)
+            assert (repo / url.removeprefix(CODE)).is_file()
+        elif url.startswith(README):
+            assert url.removeprefix(README) in _headings(repo / "README.md")
         else:
-            assert visit(url.partition("#")[0]).response.status_code in (200, 400)
-            assert not url.partition("#")[2] or f'id="{url.partition("#")[2]}"' in _html(visit("/"))
-    assert "600 small random trips" in says
-    assert "@settings(max_examples=600" in (repo / "tests/test_optimizer.py").read_text("utf-8")
+            assert url.removeprefix("#") in {element.get("id") for element in page.elements}
+
+
+def test_the_old_address_of_my_story_still_works(client):
+    response = client.get("/driver")
+    assert (response.status_code, response["Location"]) == (301, "/#syed")
 
 
 def _html(page: Page) -> str:
@@ -387,10 +443,10 @@ def test_the_docs_page(visit):
 def test_a_page_that_is_not_there(visit):
     page = visit("/nowhere")
     assert page.response.status_code == 404
-    assert page.words("h1") == "There is no page at this address"
+    assert page.words("h1") == "Dead end. Turn around."
 
 
-@pytest.mark.parametrize("url", ["/", "/driver", "/api/docs", "/nowhere"])
+@pytest.mark.parametrize("url", ["/", "/api/docs", "/nowhere"])
 def test_scripts_only_come_from_where_we_say(client, url):
     policy = client.get(url)["Content-Security-Policy"]
     assert policy.startswith("default-src 'self'; script-src 'self' https://unpkg.com; ")

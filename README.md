@@ -1,14 +1,18 @@
-# Fuel route API
+# Dip
 
-Give it a start and a finish in the lower 48 states. It finds the cheapest places to buy fuel on the way, draws the trip on a map and adds up what the fuel costs. It runs on Django 6.1, the latest stable release as of December 2026, with Django REST Framework.
+**Buy the dip. It’s in Nebraska.**
 
-**Live:** [the map](https://fuel.syedhamza.xyz) and [the API docs](https://fuel.syedhamza.xyz/api/docs)
+[![A painted truck drives from New York to Los Angeles on a road that goes up and down with the price of fuel](docs/drive.gif)](https://fuel.syedhamza.xyz)
 
-[![New York to Los Angeles with seven fuel stops](docs/page.png)](https://fuel.syedhamza.xyz)
+A truck drives from New York to Los Angeles. There are 376 truck stops with a price on the way, and it has to pick. Dip finds the cheapest plan: 7 stops, $878.63. A driver who fills up whenever the tank runs low pays $94 more.
 
-It began as a coding exercise. You get 8,151 rows of fuel prices and a truck that does 500 miles on a tank, at 10 miles to the gallon. Where should it stop?
+The road in the picture is the price chart. Where it's high, a gallon is expensive. Where it dips, you fill up. The truck is painted the way we paint them in Pakistan, and the paint is the fuel gauge.
 
-From New York to Los Angeles, the answer is 7 stops and $878.63. A driver who fills up whenever the tank runs low pays $94 more.
+I used to trade with a prop firm, where you never get to see the rest of the chart. On a road you do. So there is one right answer, and this finds it.
+
+**[Drive it](https://fuel.syedhamza.xyz)** or **[call the API](https://fuel.syedhamza.xyz/api/docs)**. It runs on Django 6.1, the latest stable release as of December 2026, with Django REST Framework.
+
+It began as a coding exercise: 8,151 rows of fuel prices, a truck that does 500 miles on a tank at 10 miles to the gallon, and one question. Where should it stop?
 
 ## Run it
 
@@ -60,7 +64,7 @@ The answer, with some fields left out:
       "price": 2.756,
       "gallons": 24.05,
       "cost": 66.28,
-      "why": "The cheapest of 29 stations within reach. Buys enough to arrive with 25 gallons.",
+      "why": "Buy 24.1 gallons. You’ll arrive with 25 gallons left. The cheapest of 29 stations within reach.",
       "backup": { "name": "PWI #172", "city": "Palmer", "costs_more": 0.48 }
     }
   ],
@@ -87,7 +91,8 @@ An error says what to change:
 2. **Road.** One call to OSRM. If the road cuts through Canada, a second call asks for one that doesn't. If OSRM is down, Valhalla gets the question.
 3. **Stations.** numpy measures how far all 6,626 stations are from the road, and keeps the ones within 5 miles.
 4. **Stops.** Say the truck is at mile 100, with fuel for 300 more. It can get to mile 400. Fifty miles later that's still mile 400. Driving doesn't change it, only buying fuel does. So at each station there are about two amounts worth trying: a full tank, or just enough for a cheaper station ahead. [`optimizer.py`](planner/optimizer.py) tries them all and keeps the cheapest plan for each number of stops.
-5. **Reasons.** Each stop says why it was picked and where to go if it's closed.
+5. **Reasons.** Each stop says what to do, why, and where to go if you miss it.
+6. **The drawing.** The road's height is the highest smooth line that stays under every price, so no station is ever below the road. [`profile.py`](planner/web/profile.py) builds it from parabolas. The page is drawn on the server and works without JavaScript.
 
 The usual shortcut is to drive to the cheapest station in range, fill up and repeat. From Seattle to Miami that takes 16 stops and $1,018.60. This planner takes 9 stops and $1,014.17.
 
@@ -103,7 +108,7 @@ The usual shortcut is to drive to the cheapest station in range, fill up and rep
 - **Holes in the list.** California has 8 stations, all in the far south-east. If a road has no listed station, or a hole that a full tank can't cross, the plan puts in a stop at the average price of the state and marks it `estimated`. From Los Angeles to San Diego that's about $58.
 - **Short trips.** Half a tank gets the truck from New York to Philadelphia without stopping. The plan has a stop anyway, to buy back the 10 gallons it burns. Otherwise the total would be $0.
 - **Canada.** Both ends have to be in the USA, so I keep the road there too. The quickest way from Detroit to Buffalo runs through Ontario. This one goes by way of Cleveland, and a note says that it's 105 miles longer. The 620 Canadian rows of the list are left out.
-- **"A map".** You get three: a page to look around on, a picture and GeoJSON.
+- **"A map".** You get three: a page, a picture and GeoJSON.
 - **What you save.** It's measured against a driver who ignores prices and fills up as late as the tank allows.
 
 ## How fast it is
@@ -135,10 +140,12 @@ I also put 104 bugs into the code, one at a time, to see if the tests notice. Th
 
 ## How I used AI
 
-Claude Code wrote most of this code. I had it read up on the problem first, and keep a map of the code so that anyone can find their way around. The first version worked, but I wasn't happy with it. So I had separate AI reviewers go through the code, the data, the API and the page. They came back with 93 findings, and working through those became a rebuild. The tests are this strict so that nobody has to take an AI's word for the total, or mine.
+Claude Code wrote most of this code. I had it read up on the problem first, and keep a map of the code so that anyone can find their way around. The first version worked, but I wasn't happy with it. So I had separate AI reviewers go through the code, the data, the API and the page. They came back with 93 findings, and working through those became a rebuild. The page was still average after that, so I threw its design and its words away and had them done again. The tests are this strict so that nobody has to take an AI's word for the total, or mine.
 
 ## Credits
 
 Roads are from [OSRM](https://project-osrm.org) and [Valhalla](https://valhalla.github.io/valhalla/), with data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map tiles are from [OpenFreeMap](https://openfreemap.org). [data/README.md](data/README.md) says where every file comes from.
 
-I'm Syed Hamza. [This is my driver's log](https://fuel.syedhamza.xyz/driver), and [my site](https://syedhamza.xyz) has my email.
+The typeface is [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk).
+
+I'm Syed Hamza. [My road has a dip too](https://fuel.syedhamza.xyz/#syed), and [my site](https://syedhamza.xyz) has my email.
