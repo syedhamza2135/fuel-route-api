@@ -129,13 +129,13 @@ The usual shortcut is to drive to the cheapest station in range, fill up and rep
 
 | Trip | Miles | Stations | Stops | Fuel | Saved | Time |
 |---|---|---|---|---|---|---|
-| New York to Los Angeles | 2,795 | 376 | 7 | $878.63 | $93.98 | 51 ms |
+| New York to Los Angeles | 2,795 | 376 | 7 | $878.63 | $93.98 | 49 ms |
 | Dallas to Houston | 240 | 29 | 1 | $66.28 | $6.77 | 4 ms |
-| Chicago to Denver | 1,005 | 162 | 3 | $292.01 | $25.87 | 16 ms |
+| Chicago to Denver | 1,005 | 162 | 3 | $292.01 | $25.87 | 14 ms |
 | Detroit to Buffalo | 361 | 65 | 1 | $111.41 | $28.09 | 7 ms |
-| Seattle to Miami | 3,324 | 403 | 9 | $1,014.17 | $169.48 | 72 ms |
+| Seattle to Miami | 3,324 | 403 | 9 | $1,014.17 | $169.48 | 58 ms |
 
-The time is the middle one of 15 runs of `scripts/benchmark.py` on my laptop. The first run of a trip takes longer, up to 170 ms. The roads of these five are in the repo, so they need no outside call. Most other trips make one, and none when somebody asks again within a day.
+The time is the middle one of 15 runs of `scripts/benchmark.py` on my laptop. The first run of a trip takes longer, up to 200 ms. The roads of these five are in the repo, so they need no outside call. Most other trips make one, and none when somebody asks again within a day.
 
 The live site runs in Frankfurt, close to the routing servers. A new trip takes it about 60 ms, and half of that is the call for the road. That's the middle one of eight drives of 1,100 to 1,500 miles that nobody had asked for before. Your request still has to get to Frankfurt and back. `timing` in every answer has its own numbers.
 
