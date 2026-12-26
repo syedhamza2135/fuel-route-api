@@ -51,6 +51,8 @@ def profile(trip) -> dict:
     top = low + (99 - FLOOR) / scale
     dip = cheapest(trip) if trip.fuel.stops else None
     lines = next(lines for step in STEPS if len(lines := _lines(low, top, step)) > 1)
+    if not (trip.fuel.pumps or trip.fuel.stops):
+        lines = []  # Without a single price the road is flat and has no scale.
     dip_mile = dip.pump.mile if dip else 0
     shape = heights[::-1] if west else heights  # from the left to the right
     truck = _parked(across(dip_mile), shape)

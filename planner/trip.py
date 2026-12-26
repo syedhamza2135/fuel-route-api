@@ -68,6 +68,11 @@ class Trip:
     calls: list[tuple[str, int]]  # (server, milliseconds) for each outside request
     took_ms: int
 
+    @property
+    def ends_as_it_began(self) -> bool:
+        """With the same fuel in the tank, so that the total pays for every mile."""
+        return abs(self.fuel.arrives_with - self.request.start_gallons) < 0.05
+
     @cached_property
     def states(self) -> list[tuple[str, float, float]]:
         return states_along(self.road)

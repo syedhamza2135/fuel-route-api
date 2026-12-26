@@ -38,13 +38,14 @@ def why_here(
     farthest = max(full_tank_from(other, truck) for other in cheaper)
     if all(other.mile < pump.mile for other in cheaper) and farthest < gets_to - CLOSE:
         stations = "station" if len(cheaper) == 1 else "stations"
-        end = "next stop" if after else "finish"
-        but = (
-            f"from there doesn’t reach the {end}"
-            if farthest < goal - CLOSE
-            else "gets you farther from here"
-        )
-        return f"{number} earlier {stations} {are} cheaper, but a full tank {but}."
+        if farthest < goal - CLOSE:
+            but = f"too far from the {'next stop' if after else 'finish'}"
+        elif after:
+            but = "a tank filled here lasts longer"
+        else:
+            left = gallons(truck.at_finish / settings.MILES_PER_GALLON)
+            but = f"you’d arrive with less than {left}"
+        return f"{number} earlier {stations} {are} cheaper, but {but}."
     return (
         f"{number} of the {len(choices)} stations within reach {are} cheaper by the gallon, "
         "but stopping here gives the lowest total."

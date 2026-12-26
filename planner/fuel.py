@@ -180,7 +180,9 @@ def _with_this_many(stops: int, plans: list[Plan], notes: list[str]) -> int:
             field="stops",
         )
     has = plans[allowed[-1]].stops
-    if has < stops:
+    if stops and not has:
+        notes.append("This trip needs no fuel stop, so this plan has none.")
+    elif has < stops:
         notes.append(
             f"More than {has} stop{'s' * (has > 1)} would not save anything, so this plan has "
             f"{has}."

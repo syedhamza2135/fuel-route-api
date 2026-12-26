@@ -4,6 +4,7 @@ import csv
 import json
 import re
 from collections import Counter, defaultdict
+from dataclasses import replace
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -506,3 +507,30 @@ def test_scripts_only_come_from_where_we_say(client, url):
     policy = client.get(url)["Content-Security-Policy"]
     assert policy.startswith("default-src 'self'; script-src 'self' https://unpkg.com; ")
     assert "frame-ancestors 'none'" in policy
+
+
+def test_the_total_only_pays_for_every_mile_if_the_tank_ends_as_it_began(visit):
+    assert "buys the fuel for all 2,795 miles, in 7 stops." in visit().words()
+    full = visit(**NEW_YORK_LOS_ANGELES, start_gallons=50).words()
+    assert "for all 2,795 miles" not in full
+    assert re.search(r"buys the fuel you still need for 2,795 miles, in \d stops\.", full)
+
+
+def test_a_stop_that_cannot_be_missed_says_why(visit):
+    asked = {"start_gallons": 50, "reserve_miles": 100, "stop_cost": 100}
+    page = visit(start="Chicago, IL", finish="Denver, CO", **asked)
+    assert "Don’t miss it. No other listed station gets you there in two stops." in page.words()
+
+
+def test_a_road_without_prices_has_no_scale():
+    trip = plan_trip(TripRequest("Dallas, TX", "Houston, TX"))
+    assert profile(trip)["prices"]
+    nothing = replace(trip, fuel=replace(trip.fuel, pumps=[], stops=[]))
+    assert profile(nothing)["prices"] == []
+
+
+def test_the_picture_leaves_out_an_exit_before_it_cuts_a_name(client):
+    picture = client.get("/trip.svg", NEW_YORK_LOS_ANGELES).content.decode()
+    assert "Mile 1,336, AKAL TRAVEL CENTER" in picture
+    short = client.get("/trip.svg", {"start": "Dallas, TX", "finish": "Houston, TX"})
+    assert "Mile 16, exit 271, One9 #1248" in short.content.decode()

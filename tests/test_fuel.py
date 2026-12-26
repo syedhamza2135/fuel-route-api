@@ -197,7 +197,8 @@ def check_the_money(plan, question):
     else:
         assert len(plan.stops) <= question["stops"]
         if len(plan.stops) < question["stops"]:
-            assert any("would not save anything" in note for note in plan.notes)
+            why = "would not save anything" if plan.stops else "needs no fuel stop"
+            assert any(why in note for note in plan.notes)
     listed = [option.cost for option in plan.options if option.stops >= recommended.stops]
     assert listed == sorted(listed, reverse=True), "more stops are only listed if they cost less"
     if plan.careless:
@@ -223,19 +224,23 @@ def check_the_reason(stop, plan, question):
     elif found := re.match(r"The cheapest of (\d+) stations", said):
         assert int(found[1]) == len(stop.choices) <= len(within)
         assert not [p for p in stop.choices if p.price < pump.price]
-    elif found := re.match(r"(\w+) earlier stations? (?:is|are) cheaper, but a full tank ", said):
+    elif found := re.match(r"(\w+) earlier stations? (?:is|are) cheaper, but ", said):
         cheaper = [p for p in stop.choices if p.price < pump.price]
         assert (number.get(found[1]) or int(found[1])) == len(cheaper)
         assert all(p.mile < pump.mile for p in cheaper)
         farthest = max(full[p] for p in cheaper)
         assert farthest < gets_to
-        if "doesn’t reach the next stop" in said:
+        if "too far from the next stop" in said:
             assert farthest < plan.stops[stop.number].pump.mile + 5, "a detour is 5 miles at most"
-        elif "doesn’t reach the finish" in said:
+        elif "too far from the finish" in said:
             assert stop.number == len(plan.stops)
             assert farthest < question["road"].length
         else:
-            assert said.endswith("gets you farther from here.")
+            less = f"you’d arrive with less than {gallons(asked.at_finish / 10)}."
+            is_last = stop.number == len(plan.stops)
+            assert said.endswith(less if is_last else "a tank filled here lasts longer.")
+            if is_last:
+                assert farthest + asked.reserve - question["road"].length < asked.at_finish
     else:
         found = re.match(r"(\w+) of the (\d+) stations within reach (?:is|are) cheaper", said)
         cheaper = [p for p in stop.choices if p.price < pump.price]
@@ -306,11 +311,11 @@ def test_a_dearer_station_can_be_the_right_one():
     plan = plan_fuel(road(640), price_list(near, far), truck(start=50, finish=3))
     assert prices_at(plan) == [far]
     assert plan.stops[0].why_here == (
-        "One earlier station is cheaper, but a full tank from there doesn’t reach the finish."
+        "One earlier station is cheaper, but too far from the finish."
     )
     plan = plan_fuel(road(640), price_list(near, far, (300, 3.2)), truck(start=50, finish=3))
     assert plan.stops[0].why_here == (
-        "One earlier station is cheaper, but a full tank from there doesn’t reach the finish."
+        "One earlier station is cheaper, but too far from the finish."
     )
 
 
@@ -320,12 +325,12 @@ def test_a_dearer_station_for_the_road_after_it():
     later = plan_fuel(road(800), price_list(near, far, (460, 3.5)), truck(start=50, finish=3))
     assert prices_at(later)[0] == far
     assert later.stops[0].why_here == (
-        "One earlier station is cheaper, but a full tank gets you farther from here."
+        "One earlier station is cheaper, but a tank filled here lasts longer."
     )
     needed = plan_fuel(road(1100), price_list(near, far, (660, 3.5)), truck(start=50, finish=3))
     assert prices_at(needed)[0] == far
     assert needed.stops[0].why_here == (
-        "One earlier station is cheaper, but a full tank from there doesn’t reach the next stop."
+        "One earlier station is cheaper, but too far from the next stop."
     )
 
 
@@ -384,6 +389,8 @@ def test_asking_for_a_number_of_stops():
     many = plan_fuel(road(1000), LADDER, truck(), stops=40)
     assert len(many.stops) == 9
     assert many.notes == ["More than 9 stops would not save anything, so this plan has 9."]
+    full = plan_fuel(road(240), price_list((100, 3.0)), truck(start=50, finish=25), stops=1)
+    assert full.notes == ["This trip needs no fuel stop, so this plan has none."]
 
 
 def test_knows_where_to_go_when_a_station_is_closed():

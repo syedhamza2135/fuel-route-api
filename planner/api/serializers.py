@@ -36,7 +36,10 @@ class LocationSerializer(serializers.Serializer):
 
 
 class BackupSerializer(serializers.Serializer):
-    """Where to go if this station is closed, and what it would do to the total."""
+    """Where to go if this station is closed, and what it would do to the total.
+
+    If `name` and the rest are null there is no new stop. The other stops sell more instead.
+    """
 
     mile = Rounded(1, source="pump.mile", allow_null=True, default=None)
     name = serializers.CharField(source="pump.station.name", allow_null=True, default=None)
@@ -75,7 +78,8 @@ class StopSerializer(serializers.Serializer):
     tank_after = Rounded(1, help_text="Gallons when it is back on the road")
     why = serializers.CharField(help_text="Why here, and why this much")
     backup = BackupSerializer(
-        allow_null=True, help_text="The next best plan without this station, if there is one"
+        allow_null=True,
+        help_text="The next best plan without this station. Null if none has this few stops.",
     )
 
     def get_estimated(self, stop) -> bool:

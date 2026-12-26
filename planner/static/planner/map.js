@@ -52,6 +52,12 @@ const station_shapes = ({ stations, stops }) => {
   };
 };
 
+const sign_shapes = ({ stops }) => ({
+  type: "Feature",
+  properties: {},
+  geometry: { type: "MultiPoint", coordinates: stops.map(({ at }) => at) },
+});
+
 /** The drawn map at the top, with streets. */
 function style(data) {
   const by_zoom = (...stops) => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
@@ -70,6 +76,7 @@ function style(data) {
       atlas: { type: "vector", url: `${TILES}/planet` },
       route: { type: "geojson", data: route_shape(data) },
       stations: { type: "geojson", data: station_shapes(data) },
+      signs: { type: "geojson", data: sign_shapes(data) },
     },
     layers: [
       { id: "land", type: "background", paint: { "background-color": SUN } },
@@ -120,6 +127,14 @@ function style(data) {
           "text-size": 12.5, "text-offset": [0, -1.2],
         },
         paint: { ...label, "text-color": TAR, "text-halo-color": "#fff" },
+      },
+      {
+        // Nobody sees these letters. They keep the names and prices out from under the signs.
+        id: "signs", type: "symbol", source: "signs",
+        layout: {
+          "text-field": "MM", "text-font": ["Noto Sans Bold"], "text-size": 24, "text-allow-overlap": true,
+        },
+        paint: { "text-opacity": 0 },
       },
     ],
   };

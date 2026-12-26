@@ -10,7 +10,7 @@ This is New York to Los Angeles. There are 376 truck stops with a price on the w
 
 The road is the price chart. Where it's high, a gallon is expensive. Where it dips, you fill up. The truck is painted the way we paint them in Pakistan, and its paint is the fuel gauge.
 
-I used to trade with a prop firm and never knew the next price. Here I know all 376 before the truck leaves.
+I used to trade with a prop firm and never knew the next price. Here I know all 376 prices before the truck leaves.
 
 ## What the brief asks for
 
@@ -23,7 +23,7 @@ This began as a coding exercise.
 | Stops that are cost-effective | The cheapest plan there is, as long as every extra stop saves at least $10 |
 | A truck with a range of 500 miles | It fills up as often as it has to, and keeps 25 miles of fuel in reserve |
 | The money spent on fuel, at 10 miles to the gallon | `total_fuel_cost`, and the gallons and dollars for each stop |
-| The price list that came with it | 8,151 rows, and [what was wrong with some of them](https://fuel.syedhamza.xyz/#list) |
+| The price list that came with it | 8,155 rows, and [what I did with the messy ones](https://fuel.syedhamza.xyz/#list) |
 | A free routing API, called once if possible | OSRM, once for most trips. Every answer lists its calls. |
 | A quick answer | About 60 ms for a new trip on the live site |
 | The latest stable Django | 6.1 |
@@ -143,7 +143,7 @@ The live site runs in Frankfurt, close to the routing servers. A new trip takes 
 
 `uv run pytest` takes half a minute and never goes online. The test I care about most makes 600 small random trips, works out every possible plan for each one, and checks that the planner finds the same cost.
 
-I test the tests too. [`tests/planted_bugs.py`](tests/planted_bugs.py) is a list of 151 mistakes, like "The way back from a pump is free". `scripts/plant_bugs.py` makes them one at a time, in a copy of the code, and a test has to fail each time. When I started with 104 of them, 27 got past the tests. Now none of the 151 does.
+I test the tests too. [`tests/planted_bugs.py`](tests/planted_bugs.py) is a list of 155 mistakes, like "The way back from a pump is free". `scripts/plant_bugs.py` makes them one at a time, in a copy of the code, and a test has to fail each time. When I started with 104 of them, 27 got past the tests. Now none of the 155 does.
 
 ## What it doesn't do
 

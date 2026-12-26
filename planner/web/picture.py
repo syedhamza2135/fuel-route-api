@@ -65,11 +65,12 @@ def picture(trip) -> dict:
 
 
 def _about(stop, letters: int) -> str:
-    """Where the station is and what it is called, cut off where the gallons begin."""
-    exit_ = exit_number(stop.pump.station.address)
-    text = (
-        f"Mile {stop.pump.mile:,.0f}{f', exit {exit_}' if exit_ else ''}, {stop.pump.station.name}"
-    )
+    """Where the station is and what it is called. The exit goes first if there is no room."""
+    station, mile = stop.pump.station, f"Mile {stop.pump.mile:,.0f}"
+    text = f"{mile}, {station.name}"
+    if exit_ := exit_number(station.address):
+        longer = f"{mile}, exit {exit_}, {station.name}"
+        text = longer if len(longer) <= letters else text
     return text if len(text) <= letters else text[: letters - 1].rstrip(" ,") + "…"
 
 

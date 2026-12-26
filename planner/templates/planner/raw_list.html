@@ -1,6 +1,6 @@
 <section class="raw-list" id="list" aria-labelledby="raw">
   <h2 id="raw">8,151 prices, and no coordinates</h2>
-  <p>That’s the list that came with the exercise. In yellow is what was wrong with a row, and next to it is what I did.</p>
+  <p>That’s the list that came with the exercise. Yellow is the part I had to work with, and next to it is what I did.</p>
   <dl>
     {% for finding in raw.findings %}<div>
       <dt>{% for row in finding.rows %}<code><i>{{ row.line }}</i>{{ row.before }}<mark>{{ row.problem }}</mark>{{ row.after }}</code>{% endfor %}</dt>

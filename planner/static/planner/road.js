@@ -83,6 +83,7 @@ export function stand(truck, left, height_at, west) {
   truck.style.left = `${at}%`;
   truck.style.bottom = `${(one + two) / 2}%`;
   truck.style.setProperty("--lean", `${lean}rad`);
+  truck.parentElement.style.setProperty("--tilt", Math.abs(Math.sin(lean)));
   truck.style.setProperty("--turn", `${west ? turn : -turn}rad`); // going east it is a mirror image
 }
 

@@ -39,10 +39,10 @@
       <div class="total">
         <p class="dollars">{% if trip.fuel.estimated_cost %}<small>about</small> {% endif %}<b data-spent>${% if trip.fuel.stops %}{{ trip.fuel.cost|floatformat:2|intcomma }}{% else %}0{% endif %}</b></p>
         <p data-live hidden><span></span> <span></span></p>
-        <p data-sum>{% if trip.fuel.stops %}buys the fuel for all {{ trip.road.length|floatformat:0|intcomma }} miles, in {{ trip.fuel.stops|length }} stop{{ trip.fuel.stops|length|pluralize }}.{% if trip.fuel.saved and trip.fuel.saved >= 1 %} <strong>${{ trip.fuel.saved|floatformat:0|intcomma }} less</strong> than filling up whenever the tank runs low.{% endif %}{% else %}The fuel in the tank covers all {{ trip.road.length|floatformat:0|intcomma }} miles from {{ trip.start.name }} to {{ trip.finish.name }}.{% endif %}</p>
+        <p data-sum>{% if trip.fuel.stops %}buys the fuel {% if trip.ends_as_it_began %}for all{% else %}you still need for{% endif %} {{ trip.road.length|floatformat:0|intcomma }} miles, in {{ trip.fuel.stops|length }} stop{{ trip.fuel.stops|length|pluralize }}.{% if trip.fuel.saved and trip.fuel.saved >= 1 %} <strong>${{ trip.fuel.saved|floatformat:0|intcomma }} less</strong> than filling up whenever the tank runs low.{% endif %}{% else %}The fuel in the tank covers all {{ trip.road.length|floatformat:0|intcomma }} miles from {{ trip.start.name }} to {{ trip.finish.name }}.{% endif %}</p>
       </div>
       {% for note in trip.notes %}<p class="note">{{ note }}</p>{% endfor %}
-      {% if trip.fuel.pumps|length > 1 %}<p class="syed">I’m <a href="#syed">Syed Hamza</a>, and I build software. I used to trade with a prop firm and never knew the next price. Here I know all {{ trip.fuel.pumps|length }} before the truck leaves.</p>{% endif %}
+      {% if trip.fuel.pumps|length > 1 %}<p class="syed">I’m <a href="#syed">Syed Hamza</a>, and I build software. I used to trade with a prop firm and never knew the next price. Here I know all {{ trip.fuel.pumps|length }} prices before the truck leaves.</p>{% endif %}
       {% else %}
       <div class="problem" id="problem" tabindex="-1">
         <p>{{ problem.detail }}</p>

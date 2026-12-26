@@ -84,6 +84,10 @@ BUGS = {
             "return round(sum(stop.cost for stop in self.stops if not stop.pump.listed), 2)",
             "return self.cost",
         ),
+        "A trip without stops has a note about more than 0 stops": (
+            "if stops and not has:",
+            "if False:",
+        ),
         "It counts stations that are out of reach": (
             "if pumps[i].listed and solver.need[i] <= reach + 1e-6",
             "if pumps[i].listed and solver.need[i] <= reach + 30",
@@ -131,8 +135,12 @@ BUGS = {
             "if full and pump.listed:",
         ),
         "It arrives with what it buys at the last stop": (
-            "left = gallons(truck.at_finish / settings.MILES_PER_GALLON)",
-            "left = gallons(buys)",
+            "with {left} left.",
+            "with {gallons(buys)} left.",
+        ),
+        "It warns of a tank that is too full": (
+            "less than {left}",
+            "less than {gallons(settings.TANK_MILES)}",
         ),
         "It never says to fill up": (
             "full = gets_to > full_tank_from(pump, truck) - CLOSE",
@@ -147,8 +155,8 @@ BUGS = {
             "str(apnumber(len(choices))).capitalize()",
         ),
         "The finish and the next stop are mixed up": (
-            'end = "next stop" if after else "finish"',
-            'end = "finish" if after else "next stop"',
+            "{'next stop' if after else 'finish'}",
+            "{'finish' if after else 'next stop'}",
         ),
         "It says that a full tank is not enough when it is": (
             "if farthest < goal - CLOSE",
@@ -334,6 +342,10 @@ BUGS = {
             "settle=request.finish_gallons is None",
             "settle=True",
         ),
+        "The total pays for every mile, even if half the fuel was in the tank": (
+            "self.request.start_gallons) < 0.05",
+            "self.request.start_gallons) < 50",
+        ),
         "It blames the start for a wrong finish": (
             'problem.extra["field"] = end',
             'problem.extra["field"] = "start"',
@@ -507,6 +519,10 @@ BUGS = {
         "There is only one price line, so nobody can read the scale": (
             "if len(lines := _lines(low, top, step)) > 1)",
             "if len(lines := _lines(low, top, step)) > 0)",
+        ),
+        "A road without a single price has a price line": (
+            "if not (trip.fuel.pumps or trip.fuel.stops):",
+            "if False:",
         ),
         "The page opens on the start and not on the dip": (
             '"dip": round(float(np.interp(dip_mile, miles, heights)) / 100, 3)',

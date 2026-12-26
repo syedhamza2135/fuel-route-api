@@ -111,9 +111,12 @@ h1 {
 h1 span { display: block; }
 .on-the-road h1 { font-size: calc(var(--size) * .655); }
 .on-the-road .dollars { min-width: 3.9em; }
+/* Its last line stands next to the total, to leave room for the sign above the truck. */
+[data-live] { translate: 0 -1.35em; }
 /* The truck needs the room, and now the headline does the talking. */
 .syed { transition: opacity .3s, visibility .3s; }
 .on-the-road .syed { opacity: 0; visibility: hidden; }
+.on-the-road span.price { opacity: 0; }
 [data-live] span { display: block; }
 
 .total p { text-wrap: pretty; }
@@ -168,14 +171,16 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .key { position: absolute; z-index: 1; bottom: 5.6rem; color: #d6d6d6; font-size: .92rem; font-weight: 600; line-height: 1.35; }
 .key span { display: block; }
 .key.left { left: var(--side); } .key.right { right: var(--side); text-align: right; }
-.post { position: absolute; z-index: 3; width: 3px; height: max(2.1rem, var(--over, 0) * 1%); margin-left: -1.5px; background: var(--tar); text-decoration: none; }
+.post { position: absolute; z-index: 1; width: 3px; height: max(2.1rem, var(--over, 0) * 1%); margin-left: -1.5px; background: var(--tar); text-decoration: none; transition: height .25s; }
 .post b { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: .2rem .5rem; border-radius: .25rem; background: var(--tar); color: #fff; font-size: .98rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
+/* The truck drives past in front of a sign. Where it stops, the sign goes up above its roof. */
+.post.on:not(.dip) { height: max(var(--truck) * (.62 + .3 * var(--tilt, 0)) + 1.4rem, var(--over, 0) * 1%); }
 .post:hover, .post:focus-visible { z-index: 4; }
 .post:hover b { color: var(--sign); }
-.post.dip { z-index: 1; height: calc(var(--truck) * .62 + 1.1rem); }
+.post.dip { height: calc(var(--truck) * .62 + 1.1rem); }
 .post.dip svg { position: absolute; left: 50%; bottom: calc(100% + .95rem); width: calc(.3 * var(--truck) + .3rem); height: auto; translate: -50% 0; }
 /* An estimate, because the price list has no station there. */
-.post.guess { z-index: 1; height: calc(var(--truck) * .62 + 1.1rem); }
+.post.guess { height: calc(var(--truck) * .62 + 1.1rem); }
 .post.guess b, .guess .board { background: #fff; color: var(--tar); outline: 2px dashed var(--tar); outline-offset: -2px; }
 .dot.guess { background: #fff; color: var(--tar); border: 2px dashed var(--tar); }
 .truck { position: absolute; z-index: 2; width: var(--truck); translate: -52.7% 0; rotate: var(--lean, 0deg); transform-origin: 52.7% 100%; margin-bottom: -2px; }
@@ -303,11 +308,9 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 .intro p { max-width: 33rem; margin-top: 1rem; }
 .life .road { height: 21rem; cursor: auto; touch-action: auto; user-select: auto; }
 .life .road { --truck: clamp(8rem, 12.5vw, 11.5rem); }
-.life .post { z-index: 1; transition: height .25s; }
 .life .post b { font-size: .95rem; }
 .life .post.dip { height: 6.5rem; }
 .life .post.dip svg { bottom: calc(100% - 4px); }
-.life .post.on:not(.dip) { height: calc(var(--truck) * .62 + 1.4rem); }
 .life ol { padding: 0 calc(var(--side) - 1.1rem); display: grid; grid-template-columns: repeat(5, 1fr) .75fr repeat(2, 1fr); background: var(--tar); color: #fff; }
 .life li:nth-child(6) { grid-column: 7; } /* The dip needs no words. */
 .life li { padding: 1.4rem 1rem 0 1.1rem; font-size: .98rem; line-height: 1.42; }
@@ -391,6 +394,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .say > * { margin-inline: var(--side); }
   h1 { --size: clamp(2.9rem, 14.5vw, 6rem); grid-area: voice; min-height: calc(2.6 * var(--size)); margin-top: .5rem; }
   .on-the-road h1 { font-size: calc(var(--size) * .75); }
+  [data-live] { translate: none; }
   .total { grid-area: total; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .7rem; min-height: 6.4rem; align-content: start; }
   .note { grid-area: syed; }
   .syed { grid-area: syed; margin-block: 1.4rem; }
