@@ -178,12 +178,16 @@ def _from_valhalla(stops) -> Road | None:
 
 def _road(points, miles, source) -> Road:
     if miles < 1:
-        raise TripProblem(
-            "too_short",
-            "Start and finish are less than a mile apart. Pick a finish farther away.",
-            422,
-        )
+        raise too_short()
     return Road.from_points(points, miles, source).simplified(TOLERANCE)
+
+
+def too_short() -> TripProblem:
+    return TripProblem(
+        "too_short",
+        "Start and finish are less than a mile apart. Pick a finish farther away.",
+        422,
+    )
 
 
 # --- Addresses --------------------------------------------------------------------------------
@@ -210,7 +214,7 @@ def find_address(text: str) -> list[Hit]:
             raise TripProblem(
                 "address_lookup_unavailable",
                 "The free address lookup is not answering. A town and state, a ZIP code or "
-                "lat,lng works without it.",
+                "coordinates work without it.",
                 503,
             )
         cache.set(key, hits)

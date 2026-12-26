@@ -1,15 +1,15 @@
 {% load humanize fuel %}
 <section class="stops" id="stops" tabindex="-1" aria-labelledby="where">
   <div class="list">
-    <h2 id="where">{% if trip.fuel.stops %}{{ trip.fuel.stops|length|apnumber|capfirst }} stop{{ trip.fuel.stops|length|pluralize }}, and what to do {{ trip.fuel.stops|length|pluralize:"there,at each" }}{% else %}Nowhere to stop{% endif %}</h2>
+    <h2 id="where">{% if trip.fuel.stops %}{{ trip.fuel.stops|length|apnumber|capfirst }} stop{{ trip.fuel.stops|length|pluralize }}, and what to do {{ trip.fuel.stops|length|pluralize:"there,at each" }}{% else %}No stops needed{% endif %}</h2>
     <p class="leave">Leave {{ trip.start.name }} with {{ trip.request.start_gallons|gallons }}.</p>
     <ol>
       {% for stop in trip.fuel.stops %}{% with station=stop.pump.station %}
       <li class="stop{% if stop == dip and stop.pump.listed %} dip{% endif %}{% if not stop.pump.listed %} guess{% endif %}" id="stop-{{ stop.number }}" data-stop="{{ stop.number }}">
-        <p class="where"><b class="board">{% if not stop.pump.listed %}about {% endif %}{{ stop.pump.price|pump_price }}</b> <span><b>{{ station.city }}, {{ station.state }}</b>, mile {{ stop.pump.mile|floatformat:0|intcomma }}{% if station.address|exit_number %}, exit {{ station.address|exit_number }}{% endif %}</span></p>
+        <p class="where"><b class="board">{% if stop.pump.listed %}{{ stop.pump.price|pump_price }}{% else %}about ${{ stop.pump.price|floatformat:2 }}{% endif %}</b> <span><b>{{ station.city }}, {{ station.state }}</b>, mile {{ stop.pump.mile|floatformat:0|intcomma }}{% if station.address|exit_number %}, exit {{ station.address|exit_number }}{% endif %}</span></p>
         <h3>{{ stop.order }}</h3>
-        <p>{{ stop.why_here }} {{ stop.gallons|floatformat:1 }} gallons at {{ station.name }}{% if stop.pump.listed %} on <span class="whole">{{ station.address|without_exit }}</span>{% endif %} cost {% if not stop.pump.listed %}about {% endif %}<b>${{ stop.cost|floatformat:2 }}</b>.</p>
-        {% if stop.backup %}<p class="miss"><b>If you miss it:</b> {% if stop.backup.pump %}{{ stop.backup.pump.station.name }} in {{ stop.backup.pump.station.city }}, mile {{ stop.backup.pump.mile|floatformat:0|intcomma }}{% else %}buy more at the other stops{% endif %}. {% if stop.backup.costs_more < 0.005 %}It costs the same{% else %}That adds ${{ stop.backup.costs_more|floatformat:2|intcomma }} to the trip{% endif %}.</p>{% elif stop.pump.listed %}<p class="miss"><b>Don’t miss it.</b> There is no way to make this trip without it.</p>{% endif %}
+        <p>{{ stop.why_here }} {{ stop.gallons|floatformat:1 }} gallons at {% if stop.pump.listed %}{{ station.name }} on <span class="whole">{{ station.address|without_exit }}</span> cost {% else %}any truck stop near {{ station.city }} cost about {% endif %}<b>${{ stop.cost|floatformat:2 }}</b>.</p>
+        {% if stop.backup %}<p class="miss"><b>Second choice:</b> {% if stop.backup.pump %}{{ stop.backup.pump.station.name }} in {{ stop.backup.pump.station.city }}, {{ stop.backup.pump.station.state }}, mile {{ stop.backup.pump.mile|floatformat:0|intcomma }}{% else %}buy more at the other stops{% endif %}. {% if stop.backup.costs_more < 0.005 %}The trip would cost the same{% else %}That adds ${{ stop.backup.costs_more|floatformat:2|intcomma }} to the trip{% endif %}.</p>{% elif stop.pump.listed %}<p class="miss"><b>Don’t miss it.</b> There is no way to make this trip without it.</p>{% endif %}
       </li>
       {% endwith %}{% endfor %}
     </ol>

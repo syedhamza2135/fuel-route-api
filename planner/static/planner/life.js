@@ -3,8 +3,7 @@
 
 import { gently, paint, stand } from "./road.js";
 
-const SECONDS = 11;
-const TANK = [0.1, 0.3, 0.5, 0.8, 1, 0.12, 1]; // how full it is at each chapter
+const SECONDS = 5;
 
 /** A value on the way through a list. `share` goes from 0 at the first to 1 at the last. */
 function along(list, share) {
@@ -17,21 +16,23 @@ function set_up() {
   const life = document.querySelector("[data-life]");
   const truck = life.querySelector("[data-life-truck]");
   const signs = [...life.querySelectorAll(".post")];
+  const places = signs.map((sign) => parseFloat(sign.style.left)); // percent from the left
   const heights = life.dataset.heights.split(" ").map(Number);
-  const first = 50 / signs.length; // percent from the left, like the last one from the right
+  const [lowest, highest] = [Math.min(...heights), Math.max(...heights)];
 
   const show = (share) => {
-    const left = first + (100 - 2 * first) * share;
-    stand(truck, left, (left) => along(heights, left / 100), false);
-    paint(truck, along(TANK, share));
-    const here = share * (signs.length - 1);
-    signs.forEach((sign, i) => sign.classList.toggle("on", Math.abs(here - i) < 0.3));
+    const left = places[0] + (places.at(-1) - places[0]) * share;
+    const height_at = (left) => along(heights, left / 100);
+    stand(truck, left, height_at, false);
+    paint(truck, (height_at(left) - lowest) / (highest - lowest)); // it gets its paint on the way up
+    signs.forEach((sign, i) => sign.classList.toggle("on", Math.abs(places[i] - left) < 4));
   };
 
   const hidden = () => life.scrollWidth - life.clientWidth; // pixels to the right
   if (hidden() > 0) show(life.scrollLeft / hidden());
   life.addEventListener("scroll", () => hidden() > 0 && show(life.scrollLeft / hidden()), { passive: true });
   if (hidden() > 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  show(0);
 
   const eye = new IntersectionObserver(([{ isIntersecting }]) => {
     if (!isIntersecting) return;

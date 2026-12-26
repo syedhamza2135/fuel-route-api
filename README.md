@@ -1,18 +1,32 @@
 # Dip
 
-**Buy the dip. It’s in Nebraska.**
+Dip plans where a truck should stop for fuel. Give it a start and a finish in the USA. You get a map of the road, the stops that keep the trip cheap, and the total for the fuel. It's a Django API with a web page on top.
 
-[![A painted truck drives from New York to Los Angeles on a road that goes up and down with the price of fuel](docs/drive.gif)](https://fuel.syedhamza.xyz)
+**[Drive it](https://fuel.syedhamza.xyz)** or **[call the API](https://fuel.syedhamza.xyz/api/docs)**.
 
-A truck drives from New York to Los Angeles. There are 376 truck stops with a price on the way, and it has to pick. Dip finds the cheapest plan: 7 stops, $878.63. A driver who fills up whenever the tank runs low pays $94 more.
+[![A painted truck drives from New York to Los Angeles on a road that goes up and down with the price of fuel](docs/drive.webp)](https://fuel.syedhamza.xyz)
 
-The road in the picture is the price chart. Where it's high, a gallon is expensive. Where it dips, you fill up. The truck is painted the way we paint them in Pakistan, and the paint is the fuel gauge.
+This is New York to Los Angeles. There are 376 truck stops with a price on the way. Dip picks 7 of them, and the fuel comes to $878.63. A driver who fills up whenever the tank runs low pays $94 more.
 
-I used to trade with a prop firm, where you never get to see the rest of the chart. On a road you do. So there is one right answer, and this finds it.
+The road is the price chart. Where it's high, a gallon is expensive. Where it dips, you fill up. The truck is painted the way we paint them in Pakistan, and its paint is the fuel gauge.
 
-**[Drive it](https://fuel.syedhamza.xyz)** or **[call the API](https://fuel.syedhamza.xyz/api/docs)**. It runs on Django 6.1, the latest stable release as of December 2026, with Django REST Framework.
+I used to trade with a prop firm and never knew the next price. Here I know all 376 before the truck leaves.
 
-It began as a coding exercise: 8,151 rows of fuel prices, a truck that does 500 miles on a tank at 10 miles to the gallon, and one question. Where should it stop?
+## What the brief asks for
+
+This began as a coding exercise.
+
+| The brief | Here |
+|---|---|
+| A start and a finish in the USA | A town, a ZIP code, a street address or coordinates |
+| A map of the route with the fuel stops | A web page, a picture and GeoJSON. Every answer has links to all three. |
+| Stops that are cost-effective | The cheapest plan there is, as long as every extra stop saves at least $10 |
+| A truck with a range of 500 miles | It fills up as often as it has to, and never gets below 25 miles of fuel |
+| The money spent on fuel, at 10 miles to the gallon | `total_fuel_cost`, and the gallons and dollars for each stop |
+| The price list that came with it | All 8,151 rows, and [what was wrong with some of them](https://fuel.syedhamza.xyz/#list) |
+| A free routing API, called once if possible | OSRM, once for most trips. Every answer lists its calls. |
+| A quick answer | About 70 ms for a new trip on the live site |
+| The latest stable Django | 6.1 |
 
 ## Run it
 
@@ -90,23 +104,23 @@ An error says what to change:
 1. **Places.** 35,718 towns and 40,977 ZIP codes are in the repo, so most trips need no lookup. A street address goes to Photon, or to Nominatim if Photon is down.
 2. **Road.** One call to OSRM. If the road cuts through Canada, a second call asks for one that doesn't. If OSRM is down, Valhalla gets the question.
 3. **Stations.** numpy measures how far all 6,626 stations are from the road, and keeps the ones within 5 miles.
-4. **Stops.** Say the truck is at mile 100, with fuel for 300 more. It can get to mile 400. Fifty miles later that's still mile 400. Driving doesn't change it, only buying fuel does. So at each station there are about two amounts worth trying: a full tank, or just enough for a cheaper station ahead. [`optimizer.py`](planner/optimizer.py) tries them all and keeps the cheapest plan for each number of stops.
-5. **Reasons.** Each stop says what to do, why, and where to go if you miss it.
+4. **Stops.** Say the truck is at mile 100 with fuel for 300 miles. It can get to mile 400. Fifty miles later it has fuel for 250, and it can still get to mile 400. Only buying fuel changes that number. So there are about two amounts worth trying at each station: a full tank, or just enough to get to a cheaper one. [`optimizer.py`](planner/optimizer.py) tries them all and keeps the cheapest plan for each number of stops.
+5. **Reasons.** Each stop says what to do, why, and what the second choice is.
 6. **The drawing.** The road's height is the highest smooth line that stays under every price, so no station is ever below the road. [`profile.py`](planner/web/profile.py) builds it from parabolas. The page is drawn on the server and works without JavaScript.
 
-The usual shortcut is to drive to the cheapest station in range, fill up and repeat. From Seattle to Miami that takes 16 stops and $1,018.60. This planner takes 9 stops and $1,014.17.
+The usual shortcut is to drive to the cheapest station in range, fill up and repeat. From Seattle to Miami that makes 16 stops and costs $1,018.60. Dip makes 9 and pays $1,014.17. From New York to Los Angeles the shortcut also makes 16 stops, for $868.17. That's $10 less than Dip's 7 stops. With `stop_cost=0` Dip gets it down to $858.75, with 14 stops.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is a map of the code.
 
 ## What the brief left open
 
 - **Fuel at the start.** Half a tank, and the same again at the finish, so the trip pays for what it burns. With a full tank at the start, the first 475 miles would look free.
-- **"Optimal".** The cheapest plan, except that an extra stop has to save $10. That's about 20 minutes of a driver's time at [$28.19 an hour](https://www.bls.gov/ooh/transportation-and-material-moving/heavy-and-tractor-trailer-truck-drivers.htm). New York to Los Angeles can be done for $858.75, but it takes 14 stops. Use `stop_cost=0` if you want that one.
+- **"Cost-effective".** An extra stop has to save $10. A stop takes about 20 minutes, and that's about $10 of a driver's time at [$28.19 an hour](https://www.bls.gov/ooh/transportation-and-material-moving/heavy-and-tractor-trailer-truck-drivers.htm). `stop_cost` changes it, and `stop_cost=0` gets the cheapest plan of all.
 - **Running low.** The truck never pulls off the road with less than 25 miles of fuel. `reserve_miles=0` drives it empty.
-- **Where the stations are.** The price list has no coordinates. Half of the stations are where the chains' own store lists put them. Nearly all the others are at their highway exit, or on their highway next to the town. For 95 of them I only know the town. `located` says which.
+- **Where the stations are.** The price list has no coordinates, so I had to find 6,626 stations. The big chains publish where their stores are, and that placed half of them. Most of the others I placed at their exit, or where their road passes the town. For 95 of them I only know the town. `located` says how each one was found.
 - **Stations listed twice.** 568 of them, 487 with different prices, and nothing says which price is newer. I use the average.
 - **Holes in the list.** California has 8 stations, all in the far south-east. If a road has no listed station, or a hole that a full tank can't cross, the plan puts in a stop at the average price of the state and marks it `estimated`. From Los Angeles to San Diego that's about $58.
-- **Short trips.** Half a tank gets the truck from New York to Philadelphia without stopping. The plan has a stop anyway, to buy back the 10 gallons it burns. Otherwise the total would be $0.
+- **Short trips.** Half a tank gets the truck from New York to Philadelphia without stopping. The plan has a stop anyway, to replace the 10 gallons it burns. Otherwise the total would be $0.
 - **Canada.** Both ends have to be in the USA, so I keep the road there too. The quickest way from Detroit to Buffalo runs through Ontario. This one goes by way of Cleveland, and a note says that it's 105 miles longer. The 620 Canadian rows of the list are left out.
 - **"A map".** You get three: a page, a picture and GeoJSON.
 - **What you save.** It's measured against a driver who ignores prices and fills up as late as the tank allows.
@@ -121,15 +135,15 @@ The usual shortcut is to drive to the cheapest station in range, fill up and rep
 | Detroit to Buffalo | 361 | 65 | 1 | $111.41 | $28.09 | 7 ms |
 | Seattle to Miami | 3,324 | 403 | 9 | $1,014.17 | $169.48 | 72 ms |
 
-This is `scripts/benchmark.py` on my laptop. These five have their road in the repo, so they make no outside call. Any other trip makes one, and none when somebody asks again within a day.
+The time is the middle one of 15 runs of `scripts/benchmark.py` on my laptop. The first run of a trip takes longer, up to 170 ms. The roads of these five are in the repo, so they need no outside call. Most other trips make one, and none when somebody asks again within a day.
 
-On the live site a new trip takes about 70 ms, and half of that is the call for the road. That's the median of eight drives of 1,000 to 2,100 miles that nobody had asked for before. `timing` in every answer has its own numbers.
+The live site runs in Frankfurt, close to the routing servers. A new trip takes it about 70 ms, and half of that is the call for the road. I measured that on eight drives of 1,000 to 2,100 miles that nobody had asked for before. Your request still has to get to Frankfurt and back. `timing` in every answer has its own numbers.
 
 ## Tests
 
 `uv run pytest` takes half a minute and never goes online. The test I care about most makes 600 small random trips, works out every possible plan for each one, and checks that the planner finds the same cost.
 
-I also put 104 bugs into the code, one at a time, to see if the tests notice. The first time, 27 got past them. Now each of the 104 makes a test fail.
+I test the tests too. [`tests/planted_bugs.py`](tests/planted_bugs.py) is a list of @@ mistakes, like "The way back from a pump is free". `scripts/plant_bugs.py` makes them one at a time, in a copy of the code, and a test has to fail each time. When I started with 104 of them, 27 got past the tests. Now none of the @@ does.
 
 ## What it doesn't do
 
@@ -137,10 +151,11 @@ I also put 104 bugs into the code, one at a time, to see if the tests notice. Th
 - The prices have no date. They're the list that came with the exercise.
 - There are no tolls and no fuel taxes by state.
 - A detour is a straight line to the pump and back, so a station across a river looks closer than it is.
+- The cache and the request limits live in one process. With more than one server they'd have to move to something shared, like Redis.
 
 ## How I used AI
 
-Claude Code wrote most of this code. I had it read up on the problem first, and keep a map of the code so that anyone can find their way around. The first version worked, but I wasn't happy with it. So I had separate AI reviewers go through the code, the data, the API and the page. They came back with 93 findings, and working through those became a rebuild. The page was still average after that, so I threw its design and its words away and had them done again. The tests are this strict so that nobody has to take an AI's word for the total, or mine.
+Claude Code wrote most of this code. I had it read up on the problem first, and keep a map of the code so that anyone can find their way around. I gave the direction and turned down what wasn't good enough, including two whole versions of the page. Separate AI reviewers went through the code, the data, the API and the page, and the first round came back with 93 findings. The tests are this strict so that nobody has to take an AI's word for the total, or mine.
 
 ## Credits
 

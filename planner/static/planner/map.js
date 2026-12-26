@@ -10,11 +10,12 @@ const CHECKSUMS = {
   css: "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
 };
 const TILES = "https://tiles.openfreemap.org";
-const [SIGN, TAR] = ["#ffcd00", "#141414"];
+const [SIGN, SUN, TAR] = ["#ffcd00", "#ffdc4a", "#141414"];
 
 const $ = (selector) => document.querySelector(selector);
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+let library; // it loads once, however many trips somebody looks at
 let map;
 let signs = []; // the markers for the stops
 let close_to = null; // the stop that the map shows, or null for the whole trip
@@ -51,7 +52,7 @@ const station_shapes = ({ stations, stops }) => {
   };
 };
 
-/** Grey streets, and the road of the trip in the same black and yellow as at the top. */
+/** The drawn map at the top, with streets. */
 function style(data) {
   const by_zoom = (...stops) => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
   const of_class = (...names) => ["in", ["get", "class"], ["literal", names]];
@@ -61,7 +62,7 @@ function style(data) {
     id, type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" },
     paint: { "line-color": color, "line-width": width, ...rest },
   });
-  const label = { "text-color": "#4d4d4d", "text-halo-color": "#ececec", "text-halo-width": 1.5 };
+  const label = { "text-color": "#4a4000", "text-halo-color": SUN, "text-halo-width": 1.5 };
   return {
     version: 8,
     glyphs: `${TILES}/fonts/{fontstack}/{range}.pbf`,
@@ -71,20 +72,20 @@ function style(data) {
       stations: { type: "geojson", data: station_shapes(data) },
     },
     layers: [
-      { id: "land", type: "background", paint: { "background-color": "#ececec" } },
-      atlas("parks", "fill", "park", { paint: { "fill-color": "#e2e4df" } }),
-      atlas("water", "fill", "water", { paint: { "fill-color": "#cfd4d6" } }),
+      { id: "land", type: "background", paint: { "background-color": SUN } },
+      atlas("parks", "fill", "park", { paint: { "fill-color": "#fbd63e" } }),
+      atlas("water", "fill", "water", { paint: { "fill-color": SIGN } }),
       atlas("borders", "line", "boundary", {
         filter: ["all", ["<=", number("admin_level"), 4], ["!=", ["get", "maritime"], 1]],
-        paint: { "line-color": "#b9b9b9", "line-width": 1 },
+        paint: { "line-color": TAR, "line-opacity": 0.3, "line-width": 1.2 },
       }),
       atlas("streets", "line", "transportation", {
         minzoom: 9, filter: of_class("secondary", "tertiary", "minor"),
-        paint: { "line-color": "#fff", "line-width": by_zoom(9, 0.5, 14, 5) },
+        paint: { "line-color": "#fff0ab", "line-width": by_zoom(9, 0.5, 14, 5) },
       }),
       atlas("roads", "line", "transportation", {
         minzoom: 5, filter: of_class("motorway", "trunk", "primary"),
-        paint: { "line-color": "#fff", "line-width": by_zoom(5, 0.8, 14, 10) },
+        paint: { "line-color": "#fff0ab", "line-width": by_zoom(5, 0.8, 14, 10) },
       }),
       line("tar", TAR, by_zoom(3, 5, 9, 9, 14, 20)),
       line("lane", SIGN, by_zoom(3, 0.8, 9, 1.4, 14, 2.4), { "line-dasharray": [6, 5] }),
@@ -193,10 +194,16 @@ function show_station_names() {
 // --- Starting it ------------------------------------------------------------------------------
 
 async function start() {
-  await Promise.all([
+  const box = $("#map");
+  library ??= Promise.all([
     load("link", { rel: "stylesheet", href: `${LIBRARY}.css`, integrity: CHECKSUMS.css }),
     load("script", { src: `${LIBRARY}.js`, integrity: CHECKSUMS.js }),
   ]);
+  await library.catch((error) => {
+    library = null; // so that the next trip tries again
+    throw error;
+  });
+  if (map || box !== $("#map")) return; // somebody asked for another trip in the meantime
   const data = trip();
   map = new maplibregl.Map({
     container: "map",

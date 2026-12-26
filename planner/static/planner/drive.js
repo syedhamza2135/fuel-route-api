@@ -10,7 +10,7 @@ const miles = (number) => Math.round(number).toLocaleString("en-US");
 
 let plan, route, parts, lasts;
 let mile = null; // where the truck is, or null while it is parked in the dip
-let clock = 0; // seconds into the drive
+let clock = 0; // seconds into the drive, or null after somebody moved the truck
 let frame = 0; // the browser's number for the next frame, or 0 when nothing moves
 let swiping = false; // on a phone, moving the road with a finger drives the truck
 
@@ -95,6 +95,12 @@ function say(first, second) {
   [one.textContent, two.textContent] = [first, second];
 }
 
+function at_the_finish() {
+  if (!plan.stops.length) return "No stop needed.";
+  if (plan.saved >= 1) return `You saved $${miles(plan.saved)}.`;
+  return `That’s ${plan.stops.every(({ listed }) => listed) ? "" : "about "}${quiet[2]} of fuel.`;
+}
+
 function tell({ spent, gallons, stop, next }) {
   quiet ??= [...$("[data-voice]").children].map((line) => line.textContent).concat($("[data-spent]").textContent);
   $(".hero").classList.add("on-the-road");
@@ -102,18 +108,21 @@ function tell({ spent, gallons, stop, next }) {
   $("[data-live]").hidden = false;
   $("[data-spent]").textContent = `$${spent.toFixed(2)}`;
   const [far, tank] = $("[data-live]").children;
-  far.textContent = `so far, ${miles(mile)} miles in.`;
-  tank.textContent = `${Math.max(gallons, 0).toFixed(1)} gallons in the tank.`;
+  const there = mile >= plan.length;
+  far.textContent = there ? `for all ${miles(mile)} miles.` : `so far, ${miles(mile)} miles in.`;
+  tank.textContent = `${Math.max(gallons, 0).toFixed(1)} gallons ${there ? "left " : ""}in the tank.`;
   const [state] = plan.states.findLast(([, from]) => from <= mile) ?? plan.states[0];
-  if (mile >= plan.length) say(`${plan.ends[1][0].split(",")[0]}.`, `That’s ${quiet[2]} of fuel.`);
-  else if (stop) say(...stop.order.split(/(?<=\.) (?=\D)/).slice(0, 2));
-  else say(`${state}.`, next ? `Next fuel in ${next.town.split(",")[0]}.` : "No more stops.");
+  if (there) say(`${plan.ends[1][0].split(",")[0]}.`, at_the_finish());
+  else if (stop) {
+    const [what, ...why] = stop.order.split(/(?<=\.) (?=\D)/);
+    say(what, why.join(" "));
+  } else say(`${state}.`, next ? `Next fuel in ${next.town.split(",")[0]}.` : "No more stops.");
   for (const sign of document.querySelectorAll("[data-stop]")) {
     sign.classList.toggle("on", Number(sign.dataset.stop) === stop?.number);
   }
-  const road = $("#road");
-  road.ariaValueNow = Math.round(mile);
-  road.ariaValueText = `Mile ${miles(mile)}, ${state}. $${spent.toFixed(2)} so far.`;
+  const truck = $("[data-truck]");
+  truck.ariaValueNow = Math.round(mile);
+  truck.ariaValueText = `Mile ${miles(mile)}, ${state}. $${spent.toFixed(2)} so far.`;
 }
 
 /** On a phone the road is wider than the window, so the window comes along. */
@@ -167,8 +176,7 @@ function start() {
   swiping = false;
   read_the_plan();
   if (mile === null || mile >= plan.length) [mile, clock] = [0, 0];
-  else {
-    // Somebody dragged the truck here, so it goes on from here.
+  else if (clock === null) {
     const part = parts.findLast(({ from }) => from <= mile);
     const share = part.to > part.from ? (mile - part.from) / (part.to - part.from) : 1;
     let [low, high] = [0, 1]; // the time at which it is this far along, by halving
@@ -202,12 +210,13 @@ function rest() {
   const view = $("[data-window]");
   view.scrollLeft = (across(dip?.mile ?? 0) * view.scrollWidth) / 100 - view.clientWidth / 2;
   place(dip?.mile ?? 0, dip?.after ?? plan.gallons);
+  Object.assign($("[data-truck]"), { ariaValueNow: Math.round(dip?.mile ?? 0), ariaValueText: "Parked" });
 }
 
 function go_to(where) {
   read_the_plan();
   pause();
-  mile = Math.min(Math.max(where, 0), plan.length);
+  [mile, clock] = [Math.min(Math.max(where, 0), plan.length), null];
   $("#road").classList.add("driven");
   show(state_at(mile));
   label();
@@ -241,13 +250,14 @@ function name_the_dot(event) {
 }
 
 function set_up() {
+  [plan, quiet, mile, clock] = [null, null, null, 0];
   const road = $("#road");
   if (!road || !trip().route) return;
-  [plan, quiet, mile, clock] = [null, null, null, 0];
   read_the_plan();
   $("[data-drive]").hidden = false;
-  Object.assign(road, { tabIndex: 0, role: "slider", ariaLabel: "Drive along the road", ariaValueMin: 0 });
-  Object.assign(road, { ariaValueMax: Math.round(plan.length), ariaValueNow: 0, ariaValueText: "Parked" });
+  const truck = $("[data-truck]");
+  Object.assign(truck, { tabIndex: 0, role: "slider", ariaLabel: "Drive along the road" });
+  Object.assign(truck, { ariaValueMin: 0, ariaValueMax: Math.round(plan.length) });
   rest();
   label();
 
@@ -281,8 +291,7 @@ function set_up() {
     const part = Math.min(Math.max(view.scrollLeft / (view.scrollWidth - view.clientWidth), 0), 1);
     go_to(plan.length * (plan.road.west ? 1 - part : part));
   }, { passive: true });
-  road.addEventListener("keydown", (event) => {
-    if (event.target !== road) return;
+  truck.addEventListener("keydown", (event) => {
     const right = plan.road.west ? -1 : 1;
     const steps = { ArrowRight: right, ArrowUp: 1, ArrowLeft: -right, ArrowDown: -1, PageUp: 10, PageDown: -10 };
     const step = steps[event.key];

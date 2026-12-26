@@ -84,7 +84,7 @@
           "  {{#each notes}}<p class=\"note\">{{this}}</p>{{/each}}",
           "  {{{picture}}}",
           "  {{#if stops}}<h2>What to do at each stop</h2>{{/if}}",
-          "  <ol>{{#each stops}}<li><span class=\"sign\">{{number}}</span><div><b>{{city}}, {{state}}.</b> {{why}}{{#if next}}<br><span class=\"quiet\">If you miss it: {{next}}.</span>{{/if}}</div></li>{{/each}}</ol>",
+          "  <ol>{{#each stops}}<li><span class=\"sign\">{{number}}</span><div><b>{{city}}, {{state}}.</b> {{why}}{{#if next}}<br><span class=\"quiet\">Second choice: {{next}}.</span>{{/if}}</div></li>{{/each}}</ol>",
           "  {{#if options}}<h2>How many stops?</h2><ul>{{#each options}}<li class=\"{{chosen}}\"><b>{{stops}}</b> \\${{cost}}</li>{{/each}}</ul>{{/if}}",
           "</main>`;"
         ]

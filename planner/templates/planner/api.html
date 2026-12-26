@@ -1,12 +1,10 @@
 {% load humanize fuel %}
 <section class="api" aria-labelledby="api">
   <div>
-    <h2 id="api">It’s an API first</h2>
-    <p>One request gets you the road, the stops, the total and a reason for every stop. You don’t need a key.</p>
-    <p>{% if trip.calls %}This trip took {{ trip.took_ms|intcomma }} ms and {{ trip.calls|length|apnumber }} call{{ trip.calls|length|pluralize }} to an outside service.{% else %}This trip took {{ trip.took_ms|intcomma }} ms. Its road was here already, so nobody else had to be asked.{% endif %}</p>
-    <p class="links"><a href="{% url 'docs' %}">Read the docs</a> <a href="https://github.com/syedhamza2135/fuel-route-api">Read the code</a> <a href="{{ json_url }}">See this trip as JSON</a></p>
-  </div>
-  <pre tabindex="0" aria-label="The request and some of the answer" data-answer><code><b>GET</b> {{ json_url }}
+    <h2 id="api">One request gets all of this</h2>
+    <p>Send a start and a finish. You get the road, the stops, the total, a reason for every stop, and a picture like this one. It runs on Django {{ django }} and Django REST Framework, and you don’t need a key.</p>
+    <p>{% if trip.calls %}Planning this trip took {{ trip.took_ms|intcomma }} ms, with {{ trip.calls|length|apnumber }} call{{ trip.calls|length|pluralize }} to an outside service.{% else %}Planning this trip took {{ trip.took_ms|intcomma }} ms. The road was already saved, so it called no outside service.{% endif %}</p>
+    <pre tabindex="0" aria-label="The request and some of the answer" data-answer><code><b>GET</b> {{ json_url }}
 
 {
   "distance_miles": <i>{{ trip.road.length|rounded:1 }}</i>,
@@ -16,7 +14,6 @@
     {
       "number": <i>{{ dip.number }}</i>,
       "city": <i>"{{ dip.pump.station.city }}"</i>,
-      "state": <i>"{{ dip.pump.station.state }}"</i>,
       "price": <i>{{ dip.pump.price }}</i>,
       "why": <i>"{{ dip.why }}"</i>,
       …
@@ -25,4 +22,7 @@
   ],{% endif %}
   …
 }</code></pre>
+    <p class="links"><a href="{% url 'docs' %}">Try it in the docs</a> <a href="{{ json_url }}">See this trip as JSON</a> <a href="https://github.com/syedhamza2135/fuel-route-api">Read the code</a></p>
+  </div>
+  <a class="sheet" href="{{ image_url }}"><img src="{{ image_url }}" width="1000" height="{{ image_height }}" loading="lazy" alt="The picture that the API makes of this trip: a map of the road, the total, and a table of the stops"></a>
 </section>

@@ -112,8 +112,8 @@ h1 span { display: block; }
 .on-the-road h1 { font-size: calc(var(--size) * .655); }
 .on-the-road .dollars { min-width: 3.9em; }
 /* The truck needs the room, and now the headline does the talking. */
-.syed, .key { transition: opacity .3s, visibility .3s; }
-.on-the-road .syed, .on-the-road .key { opacity: 0; visibility: hidden; }
+.syed { transition: opacity .3s, visibility .3s; }
+.on-the-road .syed { opacity: 0; visibility: hidden; }
 [data-live] span { display: block; }
 
 .total p { text-wrap: pretty; }
@@ -123,8 +123,9 @@ h1 span { display: block; }
 .note { max-width: 40rem; margin-top: .6rem; font-size: .98rem; font-weight: 600; }
 .syed { max-width: 40rem; margin-top: .9rem; text-wrap: pretty; }
 .syed a { font-weight: 700; white-space: nowrap; }
-.corner { grid-area: plan; container-type: size; display: grid; align-items: center; margin: clamp(.8rem, 3vh, 2rem) calc(var(--side) + 1rem) 5.2rem 9%; z-index: 0; }
-.plan { position: relative; width: min(100cqw, 100cqh * var(--ratio)); margin-left: auto; }
+/* Around a short trip the country is bigger than its corner, so it fades out at the edges. */
+.corner { grid-area: plan; container-type: size; display: grid; align-items: center; margin: 0 0 0 -14rem; padding: .6rem calc(var(--side) + .4rem) 1.6rem calc(14rem + 4%); mask: linear-gradient(#0000, #000 2rem calc(100% - 3rem), #0000); z-index: 0; }
+.plan { position: relative; container-type: inline-size; width: min(100cqw, 100cqh * var(--ratio)); margin-left: auto; }
 .atlas { width: 100%; height: auto; overflow: visible; }
 .atlas .land { fill: var(--sun); }
 .atlas .borders { fill: none; stroke: var(--tar); stroke-opacity: .3; stroke-width: calc(1.500px * var(--unit)); stroke-linejoin: round; }
@@ -148,12 +149,13 @@ h1 span { display: block; }
 .lane path { stroke: var(--sign); stroke-width: 2.5px; stroke-dasharray: 22 18; }
 .ground .sky { fill: var(--sign); }
 .ground .price { stroke: var(--tar); stroke-opacity: .22; stroke-width: 1px; stroke-dasharray: 2 5; }
-.ground .dots { stroke: var(--tar); stroke-width: 4.5px; stroke-linecap: round; }
+.ground .dots { stroke: var(--tar); stroke-opacity: .5; stroke-width: 4px; stroke-linecap: round; }
 .ground span.price { position: absolute; padding: 0 .4rem 0 0; background: var(--sign); font-size: .8rem; font-weight: 700; translate: 0 50%; }
 span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .earth { transform: translateY(30px); }
 .earth path { fill: var(--tar) !important; }
-.closed { position: absolute; inset-block: 0; background: repeating-linear-gradient(-45deg, var(--sign) 0 12px, var(--tar) 12px 24px); }
+.closed { position: absolute; inset-block: 0; background: #757575; }
+.shut .closed { background: repeating-linear-gradient(-45deg, var(--sign) 0 12px, var(--tar) 12px 24px); }
 .no-prices { position: absolute; container-type: inline-size; height: 1.2rem; margin-bottom: -3.7rem; font-size: .8rem; font-weight: 600; text-align: center; color: #bdbdbd; white-space: nowrap; }
 .no-prices span { display: none; }
 @container (min-width: 6.4rem) { .no-prices span { display: inline; } }
@@ -163,13 +165,19 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 @container (min-width: 6.6rem) { .states .name { display: block; } }
 @container (min-width: 2.1rem) and (max-width: 6.599rem) { .states .code { display: block; } }
 
-.key { position: absolute; right: var(--side); bottom: 100%; max-width: 21rem; font-size: .92rem; font-weight: 600; line-height: 1.35; text-align: right; text-wrap: balance; }
-.post { position: absolute; z-index: 1; width: 3px; height: 2.1rem; margin-left: -1.5px; background: var(--tar); text-decoration: none; }
+.key { position: absolute; z-index: 1; bottom: 5.6rem; color: #d6d6d6; font-size: .92rem; font-weight: 600; line-height: 1.35; }
+.key span { display: block; }
+.key.left { left: var(--side); } .key.right { right: var(--side); text-align: right; }
+.post { position: absolute; z-index: 3; width: 3px; height: max(2.1rem, var(--over, 0) * 1%); margin-left: -1.5px; background: var(--tar); text-decoration: none; }
 .post b { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; padding: .2rem .5rem; border-radius: .25rem; background: var(--tar); color: #fff; font-size: .98rem; font-weight: 800; line-height: 1.25; white-space: nowrap; }
 .post:hover, .post:focus-visible { z-index: 4; }
 .post:hover b { color: var(--sign); }
-.post.dip { height: calc(var(--truck) * .62 + 1.1rem); }
+.post.dip { z-index: 1; height: calc(var(--truck) * .62 + 1.1rem); }
 .post.dip svg { position: absolute; left: 50%; bottom: calc(100% + .95rem); width: calc(.3 * var(--truck) + .3rem); height: auto; translate: -50% 0; }
+/* An estimate, because the price list has no station there. */
+.post.guess { z-index: 1; height: calc(var(--truck) * .62 + 1.1rem); }
+.post.guess b, .guess .board { background: #fff; color: var(--tar); outline: 2px dashed var(--tar); outline-offset: -2px; }
+.dot.guess { background: #fff; color: var(--tar); border: 2px dashed var(--tar); }
 .truck { position: absolute; z-index: 2; width: var(--truck); translate: -52.7% 0; rotate: var(--lean, 0deg); transform-origin: 52.7% 100%; margin-bottom: -2px; }
 .wheel { rotate: var(--turn, 0rad); }
 .road { cursor: grab; touch-action: pan-y; user-select: none; }
@@ -180,17 +188,17 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .tip b { color: var(--sign); font-weight: 800; }
 @media (prefers-reduced-motion: no-preference) {
   /* The page opens with an empty truck in the dip, and it fills up. */
-  .road:not(.driven) [data-truck] clipPath rect { animation: fill-up 1.5s .7s cubic-bezier(.3, 0, .2, 1) backwards; }
-  @keyframes fill-up { from { transform: translateY(92px); } }
+  .road:not(.driven) [data-truck] .empty { animation: fill-up 1.6s .6s cubic-bezier(.3, 0, .2, 1) backwards; }
+  @keyframes fill-up { from { height: 90px; } }
   .post.on b { animation: ring .5s; }
   @keyframes ring { 40% { scale: 1.25; } }
 }
-.post.on:not(.dip, .now) { z-index: 3; }
 .post.on b { background: #fff; color: var(--tar); box-shadow: 0 0 0 3px var(--tar); }
 .dot.on { scale: 1.25; }
 .lorry { width: 100%; height: auto; overflow: visible; }
 .road:not(.west) .lorry { scale: -1 1; translate: 5.4% 0; }
-.drive { position: absolute; z-index: 3; bottom: 2.9rem; left: clamp(var(--side) + 11.8rem, var(--at, 50%), 100% - var(--side) - 11.8rem); translate: -50% 0; display: flex; align-items: center; gap: 1rem; color: #fff; font-size: .95rem; font-weight: 600; white-space: nowrap; }
+.drive { position: absolute; z-index: 3; bottom: 2.9rem; left: clamp(var(--side) + 12.6rem, var(--at, 50%), 100% - var(--side) - 12.6rem); translate: -50% 0; display: flex; align-items: center; gap: 1rem; color: #fff; font-size: .95rem; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.drive .from span { display: block; }
 .drive button { display: inline-flex; align-items: center; gap: .6rem; height: 2.9rem; padding: 0 1.4rem 0 1.15rem; border-radius: 9rem; background: var(--sign); color: var(--tar); font-weight: 800; }
 .drive button:hover { background: #fff; }
 .drive svg { width: 1rem; fill: currentColor; }
@@ -199,7 +207,8 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 
 /* --- Places on the drawn map ----------------------------------------------------------------- */
 
-.dot { position: absolute; width: 1.45rem; height: 1.45rem; translate: -50% -50%; border-radius: 50%; background: var(--tar); color: var(--sign); display: grid; place-items: center; font-size: .82rem; font-weight: 800; }
+/* Next to an end of the road there is no room for a number, so it moves over a little. */
+.dot { --push: max(0px, 1.75rem - var(--far, 99) * 1cqw); position: absolute; width: 1.45rem; height: 1.45rem; translate: calc(var(--x, 0) * var(--push) - 50%) calc(var(--y, 0) * var(--push) - 50%); border-radius: 50%; background: var(--tar); color: var(--sign); display: grid; place-items: center; font-size: .82rem; font-weight: 800; }
 .dot.dip { width: 1.9rem; height: 1.9rem; border-radius: .2rem; rotate: 45deg; background: var(--sign); color: var(--tar); border: 3px solid var(--tar); z-index: 1; }
 .dot.dip b { rotate: -45deg; font-weight: 900; }
 .end { position: absolute; }
@@ -248,25 +257,42 @@ ol + .leave { margin-top: 0; padding-top: 1.4rem; border-top: 3px solid var(--ta
 
 .worth { padding: clamp(3.5rem, 11vh, 7rem) var(--side); border-top: 3px solid var(--tar); }
 .bars { display: grid; gap: .6rem; margin-top: 2.4rem; }
-.bars div { width: var(--long); display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1.2rem; background: var(--sign); font-size: clamp(1rem, 1.7vw, 1.4rem); font-weight: 700; line-height: 1.15; }
+.bars .this { position: relative; width: calc(var(--long) * 1%); }
+/* What is missing to the other one is the money that stays in the wallet. */
+.bars .this::after { content: attr(data-saved); position: absolute; inset-block: 0; left: 100%; width: calc(100% * (100 - var(--long)) / var(--long)); display: grid; place-items: center; overflow: hidden; border: 3px dashed var(--tar); border-left: 0; font-weight: 900; letter-spacing: -.03em; }
+.bars div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1.2rem; background: var(--sign); font-size: clamp(1rem, 1.7vw, 1.4rem); font-weight: 700; line-height: 1.15; }
 .bars dd { font-size: 1.5em; font-weight: 900; letter-spacing: -.03em; }
 .bars .without { background: repeating-linear-gradient(-45deg, #e2e2e2 0 12px, #efefef 12px 24px); }
-.options { display: grid; grid-template-columns: minmax(0, 36rem) auto; align-items: center; justify-content: space-between; gap: 1.4rem 3rem; margin-top: 2.6rem; }
+.options { display: grid; gap: 1.3rem; margin-top: 2.6rem; }
+.options p { max-width: 38rem; }
 .options ul { display: flex; flex-wrap: wrap; gap: .5rem; }
 .options li a { display: block; padding: .6rem 1rem; border-radius: .4rem; box-shadow: inset 0 0 0 2px var(--line); text-decoration: none; line-height: 1.3; }
 .options li a:hover { box-shadow: inset 0 0 0 2px var(--tar); }
 .options li b { display: block; }
 .options [aria-current] { background: var(--tar); color: #fff; box-shadow: none !important; }
 
+/* --- The price list as it came ------------------------------------------------------------------ */
+
+.raw-list { padding: clamp(3.5rem, 11vh, 7rem) var(--side); border-top: 3px solid var(--tar); }
+.raw-list > p { max-width: 38rem; margin-top: 1.1rem; }
+.raw-list dl { margin: 2.4rem 0 2rem; border-bottom: 1px solid var(--line); }
+.raw-list div { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: .7rem clamp(1.5rem, 4vw, 4rem); padding: 1.3rem 0; border-top: 1px solid var(--line); }
+.raw-list code { display: block; padding-left: 4rem; text-indent: -4rem; color: var(--grey); font: 500 .96rem/1.75 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.raw-list code i { display: inline-block; width: 4rem; text-indent: 0; color: #767676; font-size: .85em; user-select: none; }
+.raw-list mark { padding: .22em .12em; background: var(--sign); color: var(--tar); font-weight: 700; white-space: pre; }
+.raw-list dd b { display: block; font-size: 1.3rem; font-weight: 900; letter-spacing: -.03em; }
+
 /* --- The API ----------------------------------------------------------------------------------- */
 
-.api { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: 3rem clamp(2rem, 5vw, 6rem); align-items: center; padding: clamp(3.5rem, 11vh, 7rem) var(--side); background: var(--tar); color: #fff; }
-.api p { max-width: 31rem; margin-top: 1.1rem; }
+.api { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); gap: 3rem clamp(2rem, 5vw, 6rem); align-items: start; padding: clamp(3.5rem, 11vh, 7rem) var(--side); background: var(--tar); color: #fff; }
+.api p { max-width: 36rem; margin-top: 1.1rem; }
+.sheet { position: sticky; top: 2rem; }
+.sheet img { display: block; width: 100%; height: auto; background: #fff; }
 .api h2 { color: var(--sign); }
 .links { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; font-weight: 700; }
 .api :focus-visible { outline-color: var(--sign); }
 pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
-.api pre { padding: 1.4rem 1.6rem; border-radius: .6rem; background: #000; color: #b9b9b9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.api pre { margin: 1.8rem 0; padding: 1.4rem 1.6rem; border-radius: .6rem; background: #000; color: #b9b9b9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .api pre b { color: var(--sign); font-weight: 600; }
 .api pre i { color: #fff; }
 
@@ -277,12 +303,15 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 .intro p { max-width: 33rem; margin-top: 1rem; }
 .life .road { height: 21rem; cursor: auto; touch-action: auto; user-select: auto; }
 .life .road { --truck: clamp(8rem, 12.5vw, 11.5rem); }
+.life .post { z-index: 1; transition: height .25s; }
 .life .post b { font-size: .95rem; }
 .life .post.dip { height: 6.5rem; }
 .life .post.dip svg { bottom: calc(100% - 4px); }
-.life .post.now { height: calc(var(--truck) * .62 + 1.4rem); }
-.life ol { padding: 0 calc(var(--side) - 1.1rem); display: grid; grid-template-columns: repeat(7, 1fr); background: var(--tar); color: #fff; }
+.life .post.on:not(.dip) { height: calc(var(--truck) * .62 + 1.4rem); }
+.life ol { padding: 0 calc(var(--side) - 1.1rem); display: grid; grid-template-columns: repeat(5, 1fr) .75fr repeat(2, 1fr); background: var(--tar); color: #fff; }
+.life li:nth-child(6) { grid-column: 7; } /* The dip needs no words. */
 .life li { padding: 1.4rem 1rem 0 1.1rem; font-size: .98rem; line-height: 1.42; }
+.life li p { text-wrap: pretty; }
 .life li p + p { margin-top: .6rem; }
 .life li a { color: var(--sign); font-weight: 700; }
 .life h3 { margin-bottom: .5rem; font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.1; }
@@ -292,7 +321,8 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
 .tailgate text { font-size: 33px; font-weight: 900; letter-spacing: -.03em; text-anchor: middle; fill: #fff; }
 .tailgate .small { font-size: 17px; font-weight: 700; letter-spacing: 0; fill: #ffd21e; }
 .tailgate .plate { font-size: 13.5px; letter-spacing: .02em; fill: var(--tar); }
-.mail { font-weight: 800; font-size: 1.35rem; color: var(--sign); }
+.mail { display: inline-block; padding: .9rem 1.7rem; border-radius: 9rem; background: var(--sign); color: var(--tar); font-weight: 800; text-decoration: none; }
+.mail:hover { background: #fff; }
 
 .foot { padding: 2rem var(--side) 2.6rem; background: var(--tar); color: #b9b9b9; font-size: .95rem; border-top: 1px solid #333; }
 .foot p { max-width: 50rem; }
@@ -335,7 +365,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .field input { width: clamp(7rem, 14.2vw, 10.5rem); padding: 0 .3rem 0 .45rem; }
 }
 @media (max-width: 68rem) {
-  .life { overflow-x: auto; scroll-snap-type: x proximity; }
+  .life { padding-top: 5rem; overflow-x: auto; scroll-snap-type: x proximity; }
   .life > * { width: 84rem; }
   .life li { scroll-snap-align: center; }
 }
@@ -363,7 +393,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .on-the-road h1 { font-size: calc(var(--size) * .75); }
   .total { grid-area: total; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .7rem; min-height: 6.4rem; align-content: start; }
   .note { grid-area: syed; }
-  .syed { grid-area: syed; margin-top: 1.4rem; }
+  .syed { grid-area: syed; margin-block: 1.4rem; }
   .note + .syed { grid-area: auto; grid-column: 1; }
   .problem, .problem + .examples { grid-column: 1; }
   /* Around a short trip the country is bigger than its place, so it fades out above and below. */
@@ -371,11 +401,15 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .shut { min-height: 100svh; grid-template-rows: auto auto auto 1fr auto; }
   .shut .stretch { align-self: end; }
   .shut .corner { display: none; }
-  .shut .drive { bottom: 2.2rem; }
+  /* The street map below shows the same. It needs scripts, like the button to drive. */
+  .hero:has([data-drive]:not([hidden])) .corner { display: none; }
+  .shut h1 { min-height: 0; }
+  .shut .window .road { width: 100%; }
+  .shut .truck { left: 68% !important; } /* The fence is as wide as the text on it needs. */
   .plan { width: min(100cqw, 21rem * var(--ratio)); margin-inline: auto; }
 
   .stretch { z-index: 1; display: flex; flex-direction: column; }
-  .key { order: 1; position: static; max-width: none; padding: .2rem var(--side) 1.1rem; background: var(--tar); color: #fff; text-align: left; font-weight: 500; }
+  .key:is(.left, .right) { order: 1; position: static; padding: .2rem var(--side) 1.1rem; background: var(--tar); color: #fff; text-align: left; font-weight: 500; }
   .window { height: 24.5rem; margin-top: -5rem; padding-top: 5rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .window .road { width: max(100%, 62rem); touch-action: auto; }
   .window .truck { scroll-initial-target: nearest; }
@@ -393,16 +427,20 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .stop { scroll-margin-top: 38svh; }
   .stop:first-child { border-top: 0; }
   .tools { margin-bottom: 3rem; }
-  .options, .api { grid-template-columns: minmax(0, 1fr); }
+  .api, .raw-list div { grid-template-columns: minmax(0, 1fr); }
+  .sheet { position: static; }
+  .raw-list code { padding-left: 0; text-indent: 0; font-size: .86rem; }
+  .raw-list code i { display: none; }
   .bars div { padding: .7rem .9rem; }
-  .syed-road { background: linear-gradient(var(--sign) 26rem, var(--tar) 26rem); }
+  .syed-road { background: linear-gradient(var(--sign) 30rem, var(--tar) 30rem); }
   .life .road { height: 18rem; }
   .behind { padding-inline: .8rem; }
 }
 @media (min-width: 40rem) and (max-width: 60rem) { h1 { min-height: calc(1.95 * var(--size)); } }
-@media (max-width: 26rem) {
-  .drive { gap: .7rem; }
-  .drive .from { width: 9.5rem; white-space: normal; line-height: 1.2; }
+@media (max-width: 30rem) {
+  .drive { left: var(--side); right: var(--side); translate: none; gap: .8rem; }
+  .drive .from { white-space: normal; line-height: 1.2; }
+  .drive .from span { display: inline; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media print {

@@ -1,29 +1,29 @@
 <section class="syed-road" id="syed" aria-labelledby="who">
   <div class="intro">
     <h2 id="who">My road has a dip too</h2>
-    <p>I’m Syed Hamza, and I build software. Life is like a chart. It has ups and downs, peaks and valleys.</p>
+    <p>I’m Syed Hamza, and I build software. Under each part of the road is where it shows up in this project.</p>
   </div>
   <div class="life" data-life data-heights="{{ life.heights|join:" " }}" tabindex="0" role="region" aria-label="My road, from left to right">
-    <div class="road east">
+    <div class="road">
       <div class="ground" aria-hidden="true">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="asphalt" d="{{ life.surface }}"/></svg>
         <svg class="lane" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="{{ life.surface }}"/></svg>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="sky" d="{{ life.sky }}"/></svg>
       </div>
-      {% for spot in life.chapters %}<span class="post{% if spot.chapter.dip %} dip{% elif forloop.last %} now{% endif %}" style="left:{{ spot.left }}%;bottom:{{ spot.chapter.up }}%" aria-hidden="true">{% if spot.chapter.dip %}<svg viewBox="0 0 64 64"><path d="M32 2.500 61.500 32 32 61.500 2.500 32z"/><path d="M32 7 57 32 32 57 7 32z"/><text x="32" y="38">DIP</text></svg>{% else %}<b>{{ spot.chapter.name }}</b>{% endif %}</span>{% endfor %}
-      <div class="truck" data-life-truck style="left:{{ life.chapters.6.left }}%;bottom:{{ life.chapters.6.chapter.up }}%" aria-hidden="true">{% include "planner/truck.svg" with tank="on-my-road" %}</div>
+      {% for sign in life.signs %}<span class="post{% if not sign.chapter %} dip{% elif forloop.last %} on{% endif %}" style="left:{{ sign.left }}%;bottom:{{ sign.up }}%" aria-hidden="true">{% if sign.chapter %}<b>{{ sign.chapter.name }}</b>{% else %}<svg viewBox="0 0 64 64"><path d="M32 2.500 61.500 32 32 61.500 2.500 32z"/><path d="M32 7 57 32 32 57 7 32z"/><text x="32" y="38">DIP</text></svg>{% endif %}</span>{% endfor %}
+      {% with last=life.signs|last %}<div class="truck" data-life-truck style="left:{{ last.left }}%;bottom:{{ last.up }}%" aria-hidden="true">{% include "planner/truck.svg" only %}</div>{% endwith %}
     </div>
     <ol>
-      {% for spot in life.chapters %}<li>
-        <h3>{{ spot.chapter.name }}</h3>
-        <p>{{ spot.chapter.words }}</p>
-        <p><a href="{{ spot.chapter.link.1 }}">{{ spot.chapter.link.0 }}</a></p>
+      {% for chapter in life.chapters %}<li>
+        <h3>{{ chapter.name }}</h3>
+        <p>{{ chapter.words }}</p>
+        <p><a href="{{ chapter.link.1 }}">{{ chapter.link.0 }}</a></p>
       </li>{% endfor %}
     </ol>
   </div>
   <div class="behind">
-    <p>In Pakistan, the back of a truck carries a line of poetry. This is mine.</p>
+    <p>In Pakistan, the back of a truck carries a line of poetry. Mine is plainer.</p>
     {% include "planner/tailgate.svg" %}
-    <p><a class="mail" href="{{ life.site }}">My email is on syedhamza.xyz</a></p>
+    <p><a class="mail" href="{{ life.site }}/#contact-h">My email is on syedhamza.xyz</a></p>
   </div>
 </section>

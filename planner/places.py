@@ -129,7 +129,8 @@ def _address(text: str) -> Location:
     if not matches:
         raise TripProblem(
             "place_not_found",
-            f"“{text}” was not found in the USA. Try a town and state, a ZIP code, or lat,lng.",
+            f"“{text}” was not found in the USA. Try a town and state, a ZIP code, or coordinates "
+            "like 32.78, -96.8.",
             suggestions=list(dict.fromkeys(hit.name for hit in hits))[:3],
         )
     best = matches[0]

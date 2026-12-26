@@ -42,7 +42,7 @@
         <p data-sum>{% if trip.fuel.stops %}buys the fuel for all {{ trip.road.length|floatformat:0|intcomma }} miles, in {{ trip.fuel.stops|length }} stop{{ trip.fuel.stops|length|pluralize }}.{% if trip.fuel.saved and trip.fuel.saved >= 1 %} <strong>${{ trip.fuel.saved|floatformat:0|intcomma }} less</strong> than filling up whenever the tank runs low.{% endif %}{% else %}The fuel in the tank covers all {{ trip.road.length|floatformat:0|intcomma }} miles from {{ trip.start.name }} to {{ trip.finish.name }}.{% endif %}</p>
       </div>
       {% for note in trip.notes %}<p class="note">{{ note }}</p>{% endfor %}
-      {% if trip.fuel.pumps|length > 1 %}<p class="syed">I’m <a href="#syed">Syed Hamza</a>. I used to trade with a prop firm, where you never get to see the rest of the chart. On a road you do: {{ trip.fuel.pumps|length }} prices, all known before you leave.</p>{% endif %}
+      {% if trip.fuel.pumps|length > 1 %}<p class="syed">I’m <a href="#syed">Syed Hamza</a>, and I build software. I used to trade with a prop firm and never knew the next price. Here I know all {{ trip.fuel.pumps|length }} before the truck leaves.</p>{% endif %}
       {% else %}
       <div class="problem" id="problem" tabindex="-1">
         <p>{{ problem.detail }}</p>
@@ -55,7 +55,7 @@
     <div class="corner"><figure class="plan" style="--ratio:{{ map.ratio }}">
       {% include "planner/map.svg" %}
       {% for end in map.ends %}<i class="end {{ end.side }}" style="left:{{ end.left }}%;top:{{ end.top }}%"><span>{{ end.town }}</span></i>{% endfor %}
-      {% for sign in map.stops %}<i class="dot{% if sign.stop == dip and sign.stop.pump.listed %} dip{% endif %}{% if not sign.stop.pump.listed %} guess{% endif %}" style="left:{{ sign.left }}%;top:{{ sign.top }}%" data-stop="{{ sign.stop.number }}" aria-hidden="true"><b>{{ sign.stop.number }}</b></i>{% endfor %}
+      {% for sign in map.stops %}<i class="dot{% if sign.stop == dip and sign.stop.pump.listed %} dip{% endif %}{% if not sign.stop.pump.listed %} guess{% endif %}" style="left:{{ sign.left }}%;top:{{ sign.top }}%{% if sign.away %};--x:{{ sign.away.x }};--y:{{ sign.away.y }};--far:{{ sign.away.far }}{% endif %}" data-stop="{{ sign.stop.number }}" aria-hidden="true"><b>{{ sign.stop.number }}</b></i>{% endfor %}
       {% if trip %}<i class="me-here" data-here hidden></i>{% endif %}
     </figure></div>
 
@@ -65,6 +65,7 @@
   {% if trip %}
   {% include "planner/stops.html" %}
   {% include "planner/worth.html" %}
+  {% include "planner/raw_list.html" %}
   {% include "planner/api.html" %}
   {% endif %}
   {% include "planner/syed.html" %}

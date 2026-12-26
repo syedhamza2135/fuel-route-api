@@ -3,7 +3,10 @@
 Every sentence is checked against the numbers it talks about. None of them guesses.
 """
 
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.conf import settings
+from django.contrib.humanize.templatetags.humanize import apnumber
 
 from .names import STATES
 from .optimizer import Truck
@@ -13,10 +16,13 @@ SAME = 0.0005  # dollars. Prices that differ by less than this are the same.
 CLOSE = 0.05  # miles
 
 
-def why_here(pump: Pump, choices: list[Pump], reach: float, gets_to: float, truck: Truck) -> str:
+def why_here(
+    pump: Pump, choices: list[Pump], after: Pump | None, gets_to: float, goal: float, truck: Truck
+) -> str:
     """Compared with every listed station the truck could have stopped at instead.
 
-    `reach` is how far it could have gone without stopping, and `gets_to` how far it gets now.
+    `gets_to` is how far it gets with what it buys here. `goal` is the mile that it has to reach,
+    which is where `after` is, the next stop, or the finish if this is the last one.
     """
     if not pump.listed:
         return (
@@ -28,20 +34,19 @@ def why_here(pump: Pump, choices: list[Pump], reach: float, gets_to: float, truc
     cheaper = [other for other in choices if other.price < pump.price - SAME]
     if not cheaper:
         return f"The cheapest of {len(choices)} stations within reach."
-    if all(
-        other.mile < pump.mile and full_tank_from(other, truck) < gets_to - CLOSE
-        for other in cheaper
-    ):
-        came = "1 cheaper one came" if len(cheaper) == 1 else f"{len(cheaper)} cheaper ones came"
-        here = (
-            "The last station within reach"
-            if choices[-1] == pump
-            else f"The cheapest from here to mile {reach:,.0f}"
+    number, are = str(apnumber(len(cheaper))).capitalize(), "is" if len(cheaper) == 1 else "are"
+    farthest = max(full_tank_from(other, truck) for other in cheaper)
+    if all(other.mile < pump.mile for other in cheaper) and farthest < gets_to - CLOSE:
+        stations = "station" if len(cheaper) == 1 else "stations"
+        end = "next stop" if after else "finish"
+        but = (
+            f"from there doesn’t reach the {end}"
+            if farthest < goal - CLOSE
+            else "gets you farther from here"
         )
-        return f"{here}. {came} earlier, but a full tank from there doesn’t get as far."
-    are = "is" if len(cheaper) == 1 else "are"
+        return f"{number} earlier {stations} {are} cheaper, but a full tank {but}."
     return (
-        f"{len(cheaper)} of the {len(choices)} stations within reach {are} cheaper by the gallon, "
+        f"{number} of the {len(choices)} stations within reach {are} cheaper by the gallon, "
         "but stopping here gives the lowest total."
     )
 
@@ -61,12 +66,12 @@ def order(
     if more <= -0.005:
         just_enough = after.mile + max(after.detour - truck.reserve, 0)
         what = f"Buy {few}{gallons(buys)}" if gets_to < just_enough + CLOSE and not full else what
-        return f"{what}. It’s {cents(-more)} less {_where(after, pump)}."
+        return f"{what}. Fuel is {cents(-more)} cheaper {_where(after, pump)}."
     if more < 0.005:
-        return f"{what}. It costs the same {_where(after, pump)}."
+        return f"{what}. Fuel costs the same {_where(after, pump)}."
     if full and pump.listed and pump.price < lowest + SAME:
         return "Fill up. Nothing on this road is cheaper."
-    return f"{what}. It’s {cents(more)} more {_where(after, pump)}."
+    return f"{what}. Fuel costs {cents(more)} more {_where(after, pump)}."
 
 
 def _where(there: Pump, here: Pump) -> str:
@@ -83,7 +88,8 @@ def full_tank_from(pump: Pump, truck: Truck) -> float:
 
 
 def gallons(number: float) -> str:
-    number = round(number, 1)
+    """Rounded like the page does it. Python's own round() makes 36.1 of 36.15."""
+    number = float(Decimal(str(number)).quantize(Decimal("0.1"), ROUND_HALF_UP))
     return f"{number:g} gallon{'s' * (number != 1)}"
 
 

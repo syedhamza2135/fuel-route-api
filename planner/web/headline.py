@@ -15,7 +15,8 @@ def headline(trip: Trip) -> tuple[str, str]:
     if not dip.pump.listed:
         return "No dip here.", "The price list skips this road."
     station = dip.pump.station
-    place = STATES[station.state] if len(trip.states) >= LONG_TRIP else station.city
+    long = len(trip.states) >= LONG_TRIP
+    place = STATES[station.state] if long else f"{station.city}, {station.state}"
     return "Buy the dip.", f"It’s in {place}."
 
 
@@ -28,9 +29,9 @@ def trouble(problem: TripProblem, asked: dict) -> tuple[str, str]:
     """The same for a question that has no answer yet."""
     field = problem.extra.get("field", "")
     if problem.code == "ambiguous_place" and problem.extra.get("suggestions"):
-        return "Which one?", f"There’s more than one {asked[field].split(',')[0].strip()}."
+        return "Which", f"{asked[field].split(',')[0].strip()}?"
     if problem.code in ("place_not_found", "ambiguous_place", "outside_the_usa"):
         return "Wrong turn.", "That’s not on my map."
     if problem.status >= 500:
         return "Road closed.", "Try again in a minute."
-    return "Hold on.", "That trip doesn’t work yet."
+    return "Hold on.", "That won’t work."

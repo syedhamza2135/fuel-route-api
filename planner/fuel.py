@@ -5,6 +5,7 @@ from math import ceil, floor
 from statistics import mean
 
 from django.conf import settings
+from django.contrib.humanize.templatetags.humanize import apnumber
 
 from .geometry import Road
 from .optimizer import Plan, Solver, Truck
@@ -12,7 +13,6 @@ from .problems import TripProblem
 from .reasons import gallons, order, why_here
 from .stations import PriceList, Pump, estimated_stops, named
 
-EXTRA_STOPS = 6  # how far past the fewest possible stops the options go
 AVOID = 10_000  # dollars, so that a stop without a listed price is the last resort
 
 
@@ -128,9 +128,7 @@ def plan_fuel(
         notes.append(_why_it_settles(road, listed, most))
 
     careless = solver.fill_when_low()
-    most = max(careless.stops + EXTRA_STOPS, solver.best(stop_cost).stops, stops or 0)
-    most = min(most, solver.best().stops)  # More stops than that never save anything.
-    plans = solver.for_each_count(most)
+    plans = solver.for_each_count(solver.best().stops)  # More stops than that save nothing.
     costs = [_cost(plan, pumps) for plan in plans]
     estimates = [sum(not pumps[i].listed for i, _ in plan.buys) for plan in plans]
 
@@ -152,7 +150,7 @@ def plan_fuel(
     if settle and could_drive_on and truck.at_finish == truck.at_start:
         notes.append(_why_it_stops_at_all(plan.stops))
     return FuelPlan(
-        stops=_stops(plan, pumps, truck, solver),
+        stops=_stops(plan, pumps, truck, solver, road.length),
         options=[
             Option(plans[i].stops, costs[i], i == chosen, i == recommended)
             for i in sorted({*worth_it, chosen})
@@ -183,7 +181,10 @@ def _with_this_many(stops: int, plans: list[Plan], notes: list[str]) -> int:
         )
     has = plans[allowed[-1]].stops
     if has < stops:
-        notes.append(f"More stops than {has} would not save anything, so this plan has {has}.")
+        notes.append(
+            f"More than {has} stop{'s' * (has > 1)} would not save anything, so this plan has "
+            f"{has}."
+        )
     return allowed[-1]
 
 
@@ -209,7 +210,9 @@ def _cost(plan: Plan, pumps: list[Pump]) -> float:
     return round(sum(_bill(pumps[i], bought)[1] for i, bought in plan.buys), 2)
 
 
-def _stops(plan: Plan, pumps: list[Pump], truck: Truck, solver: Solver) -> list[Stop]:
+def _stops(
+    plan: Plan, pumps: list[Pump], truck: Truck, solver: Solver, length: float
+) -> list[Stop]:
     """The plan in gallons and dollars, with the reason for every stop."""
     mpg = settings.MILES_PER_GALLON
     others = solver.without_each_stop(plan)
@@ -219,7 +222,9 @@ def _stops(plan: Plan, pumps: list[Pump], truck: Truck, solver: Solver) -> list[
     for (index, bought), other in zip(plan.buys, others, strict=True):
         number = len(stops) + 1
         pump = pumps[index]
-        after = pumps[plan.buys[number][0]] if number < plan.stops else None
+        then = plan.buys[number][0] if number < plan.stops else None
+        after = None if then is None else pumps[then]
+        goal = length if then is None else solver.need[then]
         reach = here + fuel - truck.reserve
         gets_to = reach + bought
         choices = [
@@ -239,7 +244,7 @@ def _stops(plan: Plan, pumps: list[Pump], truck: Truck, solver: Solver) -> list[
                 tank_before=fuel / mpg,
                 tank_after=(fuel + bought) / mpg,
                 order=order(pump, bill[0], after, gets_to, truck, lowest),
-                why_here=why_here(pump, choices, reach, gets_to, truck),
+                why_here=why_here(pump, choices, after, gets_to, goal, truck),
                 choices=choices,
                 reach=reach,
                 backup=_backup(index, plan, other, pumps),
@@ -273,19 +278,19 @@ def _why_it_settles(road: Road, listed: list[Pump], most: float) -> str:
 
 
 def _why_it_stops_at_all(count: int) -> str:
-    what = "The stop buys" if count == 1 else "The stops buy"
+    what = "The stop replaces" if count == 1 else "The stops replace"
     return (
-        f"It can get there without stopping. {what} back the fuel it burns, so the total covers "
-        "the trip."
+        f"You can get there without stopping. {what} the fuel you burn, so the total covers the "
+        "whole trip."
     )
 
 
 def _what_is_estimated(count: int, listed: list[Pump]) -> str:
     where = "on part of this road" if listed else "near this road"
-    what = "1 stop is an estimate" if count == 1 else f"{count} stops are estimates"
+    what = "one stop is an estimate" if count == 1 else f"{apnumber(count)} stops are estimates"
     return (
-        f"The price list has no stations {where}, so {what}: any truck stop near that point, at "
-        "the average listed price in its state."
+        f"The price list has no stations {where}, so {what}. Any truck stop nearby will do. The "
+        "price is the average one for its state."
     )
 
 

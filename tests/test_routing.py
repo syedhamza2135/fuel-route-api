@@ -2,7 +2,8 @@
 
 import pytest
 
-from planner.places import find_place
+from planner.places import Location, find_place
+from planner.problems import TripProblem
 from planner.regions import points_abroad
 from planner.routing import find_road
 
@@ -72,3 +73,11 @@ def test_one_call_for_a_road_that_stays_in_the_usa(internet):
     _, notes = find_road(find_place("Fort Worth, TX"), find_place("Houston, TX"))
     assert notes == []
     assert len(internet.asked) == 1
+
+
+def test_a_trip_down_the_street_asks_nobody(internet):
+    here = Location("here", 30.2672, -97.7431, "point")
+    there = Location("there", 30.2680, -97.7440, "point")
+    with pytest.raises(TripProblem, match="less than a mile apart"):
+        find_road(here, there)
+    assert internet.asked == []

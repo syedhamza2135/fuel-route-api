@@ -1,5 +1,5 @@
 {% with here=request.resolver_match.url_name %}<nav aria-label="Main">
   <a href="{% url 'docs' %}"{% if here == "docs" %} aria-current="page"{% endif %}>API</a>
   <a href="https://github.com/syedhamza2135/fuel-route-api">Code</a>
-  <a href="{% url 'trip-page' %}#syed">Who made this</a>
+  <a href="{% if here != "trip-page" %}{% url 'trip-page' %}{% endif %}#syed">Who made this</a>
 </nav>{% endwith %}

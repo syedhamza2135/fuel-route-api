@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.trip_page, name="trip-page"),
     path("trip.svg", views.trip_image, name="trip-image"),
     path("driver", RedirectView.as_view(url="/#syed", permanent=True)),
+    path("api", RedirectView.as_view(pattern_name="docs")),
     path("api/docs", docs, name="docs"),
     path("api/v1/", include("planner.api.urls")),
     path("healthz", health, name="health"),

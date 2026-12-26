@@ -1,5 +1,4 @@
 <svg class="lorry" viewBox="0 0 260 160" fill="none" aria-hidden="true">
-<clipPath id="{{ tank }}"><rect x="90" y="33" width="166" height="92"/></clipPath>
 <path d="M30 122h220v8h-220z" fill="#141414"/>
 <path d="M84 130v4M88 130v5.9M92 130v6.3M96 130v5M100 130v5M104 130v6.3M108 130v5.9M112 130v4M116 130v5.9M120 130v6.3M124 130v5M128 130v5M132 130v6.3M136 130v5.9M140 130v4M144 130v5.9M148 130v6.3M152 130v5M156 130v5M160 130v6.3M164 130v5.9M168 130v4" stroke="#141414" stroke-width="1.1"/>
 <path d="M84 136h0M88 137.9h0M92 138.3h0M96 137h0M100 137h0M104 138.3h0M108 137.9h0M112 136h0M116 137.9h0M120 138.3h0M124 137h0M128 137h0M132 138.3h0M136 137.9h0M140 136h0M144 137.9h0M148 138.3h0M152 137h0M156 137h0M160 138.3h0M164 137.9h0M168 136h0" stroke="#141414" stroke-width="2.2" stroke-linecap="round"/>
@@ -7,17 +6,6 @@
 <path d="M100 34a4 4 0 0 1 8 0zM132 34a4 4 0 0 1 8 0zM164 34a4 4 0 0 1 8 0zM196 34a4 4 0 0 1 8 0zM228 34a4 4 0 0 1 8 0z" fill="#008f5a" stroke="#141414" stroke-width=".6"/>
 <path d="M108 34a4 4 0 0 1 8 0zM140 34a4 4 0 0 1 8 0zM172 34a4 4 0 0 1 8 0zM204 34a4 4 0 0 1 8 0zM236 34a4 4 0 0 1 8 0z" fill="#fff" stroke="#141414" stroke-width=".6"/>
 <path d="M116 34a4 4 0 0 1 8 0zM148 34a4 4 0 0 1 8 0zM180 34a4 4 0 0 1 8 0zM212 34a4 4 0 0 1 8 0zM244 34a4 4 0 0 1 8 0z" fill="#1746b8" stroke="#141414" stroke-width=".6"/>
-<g class="bare">
-<path d="M92 34h160v90h-160z" fill="#141414"/>
-<path d="M95.4 103.5V64.6Q95.4 57.8 102 55.7Q106.2 54.2 108 50.7Q109.8 54.2 114 55.7Q120.6 57.8 120.6 64.6V103.5z" fill="none" stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-<path d="M127.4 103.5V64.6Q127.4 57.8 134 55.7Q138.2 54.2 140 50.7Q141.8 54.2 146 55.7Q152.6 57.8 152.6 64.6V103.5z" fill="none" stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-<path d="M159.4 103.5V64.6Q159.4 57.8 166 55.7Q170.2 54.2 172 50.7Q173.8 54.2 178 55.7Q184.6 57.8 184.6 64.6V103.5z" fill="none" stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-<path d="M191.4 103.5V64.6Q191.4 57.8 198 55.7Q202.2 54.2 204 50.7Q205.8 54.2 210 55.7Q216.6 57.8 216.6 64.6V103.5z" fill="none" stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-<path d="M223.4 103.5V64.6Q223.4 57.8 230 55.7Q234.2 54.2 236 50.7Q237.8 54.2 242 55.7Q248.6 57.8 248.6 64.6V103.5z" fill="none" stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-<path d="M92 47H252M92 107H252"  stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-<path d="M92 41l5 -4 5 4 -5 4zM102 41l5 -4 5 4 -5 4zM112 41l5 -4 5 4 -5 4zM122 41l5 -4 5 4 -5 4zM132 41l5 -4 5 4 -5 4zM142 41l5 -4 5 4 -5 4zM152 41l5 -4 5 4 -5 4zM162 41l5 -4 5 4 -5 4zM172 41l5 -4 5 4 -5 4zM182 41l5 -4 5 4 -5 4zM192 41l5 -4 5 4 -5 4zM202 41l5 -4 5 4 -5 4zM212 41l5 -4 5 4 -5 4zM222 41l5 -4 5 4 -5 4zM232 41l5 -4 5 4 -5 4zM242 41l5 -4 5 4 -5 4z" fill="none" stroke="#ffd21e" stroke-width="1" opacity=".75"/>
-</g>
-<g class="paint" clip-path="url(#{{ tank }})">
 <path d="M92 34h160v90h-160z" fill="#ffd21e"/>
 <path d="M92 35.5h160v11h-160z" fill="#d8232a"/>
 <path d="M92 41L97 36L102 41L97 46zM112 41L117 36L122 41L117 46zM132 41L137 36L142 41L137 46zM152 41L157 36L162 41L157 46zM172 41L177 36L182 41L177 46zM192 41L197 36L202 41L197 46zM212 41L217 36L222 41L217 46zM232 41L237 36L242 41L237 46z" fill="#fff"/>
@@ -94,7 +82,7 @@
 <path d="M100 122.5a4 4 0 0 1 8 0zM116 122.5a4 4 0 0 1 8 0zM132 122.5a4 4 0 0 1 8 0zM148 122.5a4 4 0 0 1 8 0zM164 122.5a4 4 0 0 1 8 0zM180 122.5a4 4 0 0 1 8 0zM196 122.5a4 4 0 0 1 8 0zM212 122.5a4 4 0 0 1 8 0zM228 122.5a4 4 0 0 1 8 0zM244 122.5a4 4 0 0 1 8 0z" fill="#fff" stroke="#141414" stroke-width=".6"/>
 <path d="M92 107a4 4 0 0 0 8 0zM108 107a4 4 0 0 0 8 0zM124 107a4 4 0 0 0 8 0zM140 107a4 4 0 0 0 8 0zM156 107a4 4 0 0 0 8 0zM172 107a4 4 0 0 0 8 0zM188 107a4 4 0 0 0 8 0zM204 107a4 4 0 0 0 8 0zM220 107a4 4 0 0 0 8 0zM236 107a4 4 0 0 0 8 0z" fill="#ff7a1a" stroke="#141414" stroke-width=".6"/>
 <path d="M100 107a4 4 0 0 0 8 0zM116 107a4 4 0 0 0 8 0zM132 107a4 4 0 0 0 8 0zM148 107a4 4 0 0 0 8 0zM164 107a4 4 0 0 0 8 0zM180 107a4 4 0 0 0 8 0zM196 107a4 4 0 0 0 8 0zM212 107a4 4 0 0 0 8 0zM228 107a4 4 0 0 0 8 0zM244 107a4 4 0 0 0 8 0z" fill="#ffd21e" stroke="#141414" stroke-width=".6"/>
-</g>
+<rect class="empty" x="92" y="34" width="160" height="{{ empty|default:0 }}" fill="#fff" fill-opacity=".86" stroke="#141414" stroke-width="1.4"/>
 <path d="M92 34H252V124H92z" fill="none" stroke="#141414" stroke-width="2.2"/>
 <path d="M36 60H92V126H26V98z" fill="#d8232a" stroke="#141414" stroke-width="2.2" stroke-linejoin="round"/>
 <path d="M27.500 100H91V106H27z" fill="#ffd21e"/>

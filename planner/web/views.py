@@ -1,6 +1,7 @@
 from typing import Any
 from urllib.parse import quote, urlencode
 
+import django
 from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -17,8 +18,9 @@ from ..problems import TripProblem
 from ..trip import Trip, TripRequest, plan_trip
 from .atlas import drawing
 from .headline import cheapest, headline, trouble
-from .picture import picture
+from .picture import picture, picture_height
 from .profile import closed_road, profile
+from .raw_rows import raw_list
 from .story import life
 
 EXAMPLES = [
@@ -90,6 +92,7 @@ def _show(trip: Trip, page: str) -> dict[str, Any]:
     """Everything the page has to say about a trip. `page` is its own address, to share."""
     atlas, road = drawing(trip), profile(trip)
     options = _options(trip)
+    query = "?" + urlencode(trip.request.as_query(), safe=",")
     return {
         "trip": trip,
         "map": atlas,
@@ -110,7 +113,11 @@ def _show(trip: Trip, page: str) -> dict[str, Any]:
         and {"this": round(100 * trip.fuel.cost / trip.fuel.careless.cost, 1)},
         "directions": directions(trip),
         "page": page,
-        "json_url": reverse("trip") + "?" + urlencode(trip.request.as_query()),
+        "json_url": reverse("trip") + query,
+        "image_url": reverse("trip-image") + query,
+        "image_height": picture_height(trip),
+        "raw": raw_list(),
+        "django": ".".join(map(str, django.VERSION[:2])),
         "examples": _examples(without=(trip.start.name, trip.finish.name)),
         "for_scripts": _for_scripts(trip, atlas, road["for_scripts"]),
     }
@@ -156,6 +163,7 @@ def _for_scripts(trip: Trip, atlas: dict, road: dict) -> dict:
             for stop in trip.fuel.stops
         ],
         "dip": trip.fuel.stops.index(cheapest(trip)) if trip.fuel.stops else None,
+        "saved": trip.fuel.saved,
         "gallons": trip.request.start_gallons,
         "tank": settings.TANK_MILES / settings.MILES_PER_GALLON,
         "reserve": trip.request.reserve_miles,

@@ -80,7 +80,7 @@ def test_a_trip_that_needs_no_stop_says_why_it_has_one():
     """Unless somebody asked for this much fuel at the finish. Then they know."""
     ends = {"start": "Dallas, TX", "finish": "Houston, TX", "reserve_miles": 0}
     (note,) = plan_trip(TripRequest(**ends)).notes
-    assert note.startswith("It can get there without stopping.")
+    assert note.startswith("You can get there without stopping.")
     assert plan_trip(TripRequest(**ends, finish_gallons=25)).notes == []
 
 

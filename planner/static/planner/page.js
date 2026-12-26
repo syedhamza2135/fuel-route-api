@@ -11,6 +11,7 @@ const announce = (words) => ($("#announce").textContent = words);
 // --- Going to another trip without loading the whole page -------------------------------------
 
 let going; // the request for the next trip, while there is one
+let shown = location.pathname + location.search; // without the #part, which is the same trip
 
 async function visit(url, { back = false, from = "" } = {}) {
   going?.abort();
@@ -33,6 +34,7 @@ async function visit(url, { back = false, from = "" } = {}) {
   page.replaceWith(document.adoptNode(fresh));
   document.title = next.title;
   if (!back && url !== location.href) history.pushState(null, "", url);
+  shown = location.pathname + location.search;
   set_up(fresh);
   document.dispatchEvent(new CustomEvent("trip"));
   show_what_is_new(fresh, from);
@@ -67,7 +69,9 @@ function could_not_load(page, again) {
   announce(words.textContent);
 }
 
-addEventListener("popstate", () => visit(location.href, { back: true }));
+addEventListener("popstate", () => {
+  if (location.pathname + location.search !== shown) visit(location.href, { back: true });
+});
 
 document.addEventListener("submit", (event) => {
   const form = event.target.closest(".ask");

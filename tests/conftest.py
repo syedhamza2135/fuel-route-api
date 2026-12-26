@@ -9,12 +9,17 @@ import pytest
 import urllib3
 from django.core.cache import cache
 from django.core.management import call_command
+from hypothesis import Phase, settings
 
 from planner import clients
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OSRM, VALHALLA = "router.project-osrm.org", "valhalla1.openstreetmap.de"
 PHOTON, NOMINATIM = "photon.komoot.io", "nominatim.openstreetmap.org"
+
+
+# For scripts/plant_bugs.py, where a test that fails need not look for its simplest example.
+settings.register_profile("quick", phases=[Phase.explicit, Phase.generate], database=None)
 
 
 def recorded(name: str):

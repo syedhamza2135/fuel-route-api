@@ -2,7 +2,7 @@
 
 from . import clients
 from .clients import Point
-from .geometry import Road
+from .geometry import Road, miles_between
 from .places import Location
 from .problems import TripProblem
 from .regions import points_abroad
@@ -27,6 +27,8 @@ def find_road(start: Location, finish: Location) -> tuple[Road, list[str]]:
     Nearly every trip takes one call. Going round Canada takes a second.
     """
     ends = (start.lat, start.lng), (finish.lat, finish.lng)
+    if miles_between(*ends) < 0.5:
+        raise clients.too_short()  # nobody has to be asked about that
     quickest = clients.fetch_road(*ends)
     abroad = points_abroad(quickest)
     if len(abroad) <= SLACK:

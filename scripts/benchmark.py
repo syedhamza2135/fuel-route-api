@@ -35,7 +35,8 @@ def greedy(trip: Trip) -> tuple[int, float]:
         in_range = [p for p in pumps if p.mile + max(p.detour - ask.reserve_miles, 0) <= at]
         best = min(in_range, key=lambda pump: pump.price)
         to = min(best.mile + settings.TANK_MILES - ask.reserve_miles - best.detour, goal)
-        cost += (to - at + 2 * best.detour) / mpg * best.price
+        gallons = round((to - at + 2 * best.detour) / mpg, 2)
+        cost += round(gallons * best.price, 2)  # to the cent, like the plan's own bill
         pumps, stops, at = [p for p in pumps if p.mile > best.mile], stops + 1, to
     return stops, cost
 

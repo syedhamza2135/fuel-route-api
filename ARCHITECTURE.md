@@ -25,12 +25,12 @@ Where things are, so that nobody has to search. It changes in the same commit as
 | `planner/models.py` | `Station`, `Price` (one for each row of the list), `Town` and `ZipCode`. |
 | `planner/management/commands/load_data.py` | Fills the database from `data/`. |
 | `planner/api/` | `views.py`, `serializers.py` (what comes out), `geojson.py`, `problems.py` (every error in one shape), `schema.py` (the docs). |
-| `planner/web/` | `views.py`, `profile.py` (the road whose height is the price), `atlas.py` (the drawn map), `headline.py`, `picture.py` (`/trip.svg`), `story.py` (my road). |
-| `planner/templates/planner/` | `trip.html` is the page, and its parts are `road.html`, `stops.html`, `worth.html`, `api.html` and `syed.html`. `truck.svg` and `tailgate.svg` are the painted truck. |
+| `planner/web/` | `views.py`, `profile.py` (the road whose height is the price), `atlas.py` (the drawn map), `headline.py`, `picture.py` (`/trip.svg`), `raw_rows.py` (what was wrong with the price list), `story.py` (my road). |
+| `planner/templates/planner/` | `trip.html` is the page, and its parts are `road.html`, `stops.html`, `worth.html`, `raw_list.html`, `api.html` and `syed.html`, in this order. `truck.svg` and `tailgate.svg` are the painted truck. |
 | `planner/static/planner/` | `page.js` (form and list), `drive.js` (the truck), `map.js` (street map next to the stops), `life.js` (the truck on my road), `road.js` (shared), `docs.js`. The page works without them. A `trip` event on the document says that another trip is on the page. |
 | `config/` | `settings.py` (the truck's numbers and the outside services are at the bottom), `middleware.py` (lets other sites call the API). |
 | `data/`, `scripts/` | The data, and the scripts that made it. `data/README.md` has the sources. |
-| `tests/` | One file for each part. `conftest.py` loads the real data and stands in for the internet. Recorded answers are in `fixtures/`. |
+| `tests/` | One file for each part. `conftest.py` loads the real data and stands in for the internet. Recorded answers are in `fixtures/`. `planted_bugs.py` is a list of mistakes that the tests have to notice. |
 | `vercel.json`, `pyproject.toml` | Vercel puts every push to `main` online. Its build fills the database, and after that the file is only read. It runs in Frankfurt because the routing servers are in Germany. |
 | `Dockerfile`, `.github/` | The same app in a container, and the checks that run on every push. |
 
@@ -43,6 +43,8 @@ Where things are, so that nobody has to search. It changes in the same commit as
 | add a setting | Add it to `inputs.py`, to `TripRequest` in `trip.py` and to the form in `trip.html`. The docs follow by themselves. |
 | use another routing service | Add it to `fetch_road` in `clients.py`. |
 | see what a change does | Run `scripts/benchmark.py`. The plans of the example trips are also in `tests/test_trip.py`. |
+| see if the tests are any good | Run `scripts/plant_bugs.py`. For new code, add a few bugs to its list first. |
+| change what the page says | The headline is in `web/headline.py` and the words on my road are in `web/story.py`. The sentences about a stop are in `reasons.py`, because the API gives them too. The rest is in the templates. |
 
 ## Commands
 

@@ -1,20 +1,27 @@
 """The pages as a browser gets them, before any script has run."""
 
+import csv
 import json
 import re
+from collections import Counter, defaultdict
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
+import django
 import numpy as np
 import pytest
 from django.conf import settings
 from django.template.defaultfilters import floatformat
 
+from planner.names import STATES
+from planner.stations import price_list
 from planner.trip import TripRequest, plan_trip
 from planner.web.atlas import drawing, project
+from planner.web.headline import cheapest
 from planner.web.profile import profile
+from planner.web.raw_rows import FINDINGS
 from planner.web.story import CHAPTERS, CODE, README
 from planner.web.views import EXAMPLES
 
@@ -28,7 +35,7 @@ CALIFORNIA = {"start": "San Francisco, CA", "finish": "Los Angeles, CA"}
 class Page(HTMLParser):
     """Every element with the words inside it. A tag that is never closed is an error."""
 
-    NO_END = {"meta", "link", "input", "br"}
+    NO_END = {"meta", "link", "input", "br", "img"}
 
     def __init__(self, response):
         super().__init__()
@@ -143,7 +150,7 @@ def test_the_list_to_copy_has_all_that_a_driver_needs(visit, client):
 @pytest.mark.parametrize("stop_cost", [10, 0], ids=["recommended", "cheapest"])
 def test_every_option_is_a_link_to_that_plan(visit, stop_cost):
     page = visit(**NEW_YORK_LOS_ANGELES, stop_cost=stop_cost)
-    options, cost = page.links("options"), _dollars(page.words("p", "dollars"))
+    options, cost = page.links("how-many"), _dollars(page.words("p", "dollars"))
     assert len(options) >= 5
     for says, url in options.items():
         stops, sign, dollars = re.fullmatch(r"(\d+) stops? ([+\u2212]?)(\$[\d.]+)", says).groups()
@@ -225,7 +232,7 @@ def test_a_trip_where_the_price_list_has_no_stations(visit, internet):
     ("asked", "town"),
     [
         (NEW_YORK_LOS_ANGELES, "Nebraska"),
-        (DALLAS_HOUSTON, "Wilmer"),
+        (DALLAS_HOUSTON, "Wilmer, TX"),
         ({"start": "Detroit, MI", "finish": "Buffalo, NY"}, "Ohio"),
     ],
 )
@@ -251,7 +258,7 @@ def test_a_problem_is_explained_next_to_the_form(visit):
     page = visit(start="Springfield", finish="Houston, TX")
     assert page.response.status_code == 400
     assert "s-maxage" not in page.response.get("Cache-Control", "")
-    assert page.words("h1") == "Which one? There’s more than one Springfield."
+    assert page.words("h1") == "Which Springfield?"
     assert page.words("div", "problem").startswith("There are 27 towns called Springfield.")
     start, finish = page.all("input")[:2]
     assert (start["value"], finish["value"]) == ("Springfield", "Houston, TX")
@@ -269,7 +276,7 @@ def test_one_click_on_a_suggestion_fixes_it(visit, internet):
 def test_a_wrong_number_opens_the_part_of_the_form_that_it_is_in(visit):
     page = visit(**DALLAS_HOUSTON, start_gallons="60")
     assert page.response.status_code == 400
-    assert page.words("h1") == "Hold on. That trip doesn’t work yet."
+    assert page.words("h1") == "Hold on. That won’t work."
     assert "50" in page.words("div", "problem")
     assert "open" in page.all("details", "more")[0]
     (wrong,) = [box for box in page.all("input") if "aria-invalid" in box]
@@ -305,17 +312,18 @@ def test_what_people_type_is_never_run(client, internet):
 
 
 @pytest.mark.parametrize("ends", EXAMPLES, ids=" to ".join)
-def test_the_drawn_map_shows_the_same_place_as_the_interactive_one(ends):
+def test_the_road_is_on_the_drawn_map_and_on_the_street_map(ends):
     trip = plan_trip(TripRequest(*ends))
     picture = drawing(trip)
     left, top, width, height = map(float, picture["view"].split())
     south_west, north_east = picture["corners"]
-    corners = project([(lat, lng) for lng, lat in (south_west, north_east)])
-    assert corners == pytest.approx(np.array([(left, top + height), (left + width, top)]), abs=0.1)
-
+    (west, south), (east, north) = project([(lat, lng) for lng, lat in (south_west, north_east)])
     road = np.array(re.findall(r"(-?[\d.]+) (-?[\d.]+)", picture["route"]), dtype=float)
-    assert (road >= (left - 0.1, top - 0.1)).all()
-    assert (road <= (left + width + 0.1, top + height + 0.1)).all()
+    assert (road >= (west - 0.1, north - 0.1)).all()
+    assert (road <= (east + 0.1, south + 0.1)).all()
+    # The drawn map shows more of the country, or a short road could be anywhere.
+    assert min(west - left, left + width - east, north - top, top + height - south) > -0.1
+    assert min(width / 1500, height / 1100) >= 1
     assert [end["name"] for end in picture["ends"]] == list(ends)
     stations = [stop.pump.station for stop in trip.fuel.stops]
     places = [road[0], road[-1], *project([(station.lat, station.lng) for station in stations])]
@@ -338,6 +346,7 @@ def test_the_road_is_as_high_as_the_price(visit, ends):
     road = road[np.argsort(road[:, 0])]
     dots = _points(page.all("path", "dots")[0]["d"])
     lines = [(p["dollars"], p["up"]) for p in profile(trip)["prices"]]
+    assert len(lines) >= 2, "one line says nothing about the distance between prices"
     (low, bottom), *_, (high, top) = lines
     a_dollar = (top - bottom) / (high - low)
     shown = [
@@ -393,7 +402,53 @@ def test_the_picture_names_every_stop(client, asked):
             assert 0 <= float(place[2]) <= height
 
 
+@pytest.mark.parametrize("asked", [DALLAS_HOUSTON, NEW_YORK_LOS_ANGELES], ids=["short", "long"])
+def test_the_page_shows_the_picture_that_the_api_makes(visit, client, asked):
+    (shown,) = visit(**asked).all("img")
+    assert shown["src"].startswith("/trip.svg?start=")
+    drawn = ElementTree.fromstring(client.get(shown["src"]).content)  # noqa: S314, it is our own
+    assert (shown["width"], shown["height"]) == (drawn.get("width"), drawn.get("height"))
+
+
+# --- The price list ---------------------------------------------------------------------------
+
+
+def test_the_messy_rows_are_in_the_price_list_and_the_numbers_are_right(visit):
+    lines = (settings.DATA_DIR / "fuel-prices.csv").read_text("utf-8").splitlines()
+    for row in (row for finding in FINDINGS for row in finding.rows):
+        assert lines[row.line - 1] == row.before + row.problem + row.after
+
+    rows = list(csv.DictReader(lines))
+    prices = defaultdict(set)
+    for row in rows:
+        if row["State"] in STATES:
+            prices[row["OPIS Truckstop ID"]].add(row["Retail Price"])
+    with (settings.DATA_DIR / "station_positions.csv").open(encoding="utf-8") as file:
+        found = Counter(row["located"] for row in csv.DictReader(file))
+    says = visit().words("section", "raw-list")
+    assert f"{len(rows):,} prices, and no coordinates" in says
+    assert f"all {len(prices):,} stations in the USA" in says
+    assert f"For {len(prices) - found.total()} of them I only know the town" in says
+    assert f"{found['exit']:,} stations were found this way" in says
+    assert found["store"] / len(prices) == pytest.approx(0.5, abs=0.01), "half of the stations"
+    assert f"{sum(len(some) > 1 for some in prices.values())} stations have more than one" in says
+    assert f"{sum(row['State'] not in STATES for row in rows)} rows are from Canada" in says
+    padded = [row for row in rows if row["City"].endswith("  ")]
+    assert f"{len(padded):,} rows have them" in says
+
+    average = {number: price for number, *_, price in price_list().rows}
+    assert f"the average, ${average[65092]:.3f}." in says
+    dip = cheapest(plan_trip(TripRequest(*EXAMPLES[0]))).pump
+    assert (dip.station.opis_id, dip.station.city) == (68368, "Waco")
+    assert says.count("the cheapest fuel between New York and Los Angeles") == 1
+
+
 # --- The other pages --------------------------------------------------------------------------
+
+
+def test_the_page_names_the_django_it_runs_on(visit):
+    major, minor, *_ = django.VERSION
+    assert f"Django {major}.{minor} and" in visit().words("section", "api")
 
 
 def test_my_road_goes_past_things_that_exist(visit):

@@ -33,25 +33,30 @@ class Frame(NamedTuple):
 
 
 COUNTRY = Frame(-150, 0, 6150, 3500)
+TEXAS = (1500, 1100)  # A map of less than this could be anywhere.
+LONG = 3000  # A road this wide gets the whole country.
 
 
 def drawing(trip=None, sheet: float | None = None) -> dict:
     """What planner/map.svg needs: the country, and the road if there is one.
 
-    The frame fits the road, and the page keeps some room around it. A `sheet` of paper has its
-    own shape, so there the frame gets that ratio of width to height, with the room inside.
+    On the page the frame shows enough of the country to know where the road is. A `sheet` of paper
+    has its own shape, so there the frame fits the road and gets that ratio of width to height.
+    `corners` is where the web map should look, and that one fits the road too.
     """
-    frame, line, route, signs = COUNTRY, None, "", {}
+    frame, line, route, signs, corners = COUNTRY, None, "", {}, _corners(COUNTRY)
     if trip:
         line = project(trip.road.points)
-        frame = _frame(line.min(axis=0), line.max(axis=0), sheet)
+        ends = line.min(axis=0), line.max(axis=0)
+        frame = _sheet(*ends, sheet) if sheet else _part_of_the_country(*ends)
+        corners = _corners(_around(*ends))
         keep = simplify(trip.road.points, tolerance=frame.width / SCALE * 0.1)
         route = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in line[keep])
         signs = _signs(trip, line, frame)
     return {
         "view": " ".join(f"{number:.1f}" for number in frame),
         "ratio": round(frame.width / frame.height, 4),
-        "corners": _corners(frame),
+        "corners": corners,
         "land": _outline()["land"],
         "borders": _outline()["borders"],
         "labels": _state_codes(frame, line),
@@ -78,14 +83,20 @@ def _outline() -> dict:
     return json.loads((settings.DATA_DIR / "outline.json").read_text())
 
 
-def _frame(low, high, sheet: float | None) -> Frame:
-    """A box around the road, never smaller than about 100 miles."""
-    width, height = np.maximum(high - low, 100)
-    if sheet:
-        width, height = 1.16 * width, 1.25 * height  # the names go above and below the road
-        width, height = max(width, height * sheet), max(height, width / sheet)
+def _around(low, high, least=100) -> Frame:
+    """A box with the road in its middle, never smaller than about 100 miles."""
+    width, height = np.maximum(high - low, least)
     x, y = (low + high) / 2 - (width / 2, height / 2)
     return Frame(float(x), float(y), float(width), float(height))
+
+
+def _part_of_the_country(low, high) -> Frame:
+    return COUNTRY if high[0] - low[0] > LONG else _around(low, high, least=TEXAS)
+
+
+def _sheet(low, high, ratio: float) -> Frame:
+    width, height = np.maximum(high - low, 100) * (1.16, 1.25)  # room for the names
+    return _around(low, high, least=(max(width, height * ratio), max(height, width / ratio)))
 
 
 def _corners(frame: Frame) -> list[list[float]]:

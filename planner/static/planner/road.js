@@ -65,7 +65,7 @@ export class Road {
 // --- The truck ----------------------------------------------------------------------------------
 
 const [FRONT, BACK, WHEEL] = [62 / 260, 212.5 / 260, 17 / 260]; // of its length
-const [TOP, BODY] = [33, 92]; // where the painted body begins in truck.svg, and how high it is
+const BODY = 90; // how high the painted part is in truck.svg
 
 /** Pulls away and brakes, like a truck does. From 0 to 1. */
 export const gently = (share) => share * share * (3 - 2 * share);
@@ -86,8 +86,8 @@ export function stand(truck, left, height_at, west) {
   truck.style.setProperty("--turn", `${west ? turn : -turn}rad`); // going east it is a mirror image
 }
 
-/** Paint is fuel. 1 is a full tank. */
+/** Paint is fuel. 1 is a full tank, and the part that is empty turns white from the top. */
 export function paint(truck, share) {
   const level = Math.min(Math.max(share, 0), 1);
-  truck.querySelector("clipPath rect").setAttribute("y", TOP + BODY * (1 - level));
+  truck.querySelector(".empty").setAttribute("height", BODY * (1 - level));
 }

@@ -1,0 +1,12 @@
+<section class="raw-list" id="list" aria-labelledby="raw">
+  <h2 id="raw">8,151 prices, and no coordinates</h2>
+  <p>That’s the list that came with the exercise. In yellow is what was wrong with a row, and next to it is what I did.</p>
+  <dl>
+    {% for finding in raw.findings %}<div>
+      <dt>{% for row in finding.rows %}<code><i>{{ row.line }}</i>{{ row.before }}<mark>{{ row.problem }}</mark>{{ row.after }}</code>{% endfor %}</dt>
+      <dd><b>{{ finding.done }}</b> {{ finding.words }}</dd>
+    </div>{% endfor %}
+  </dl>
+  <p>Now all 6,626 stations in the USA have a place on the map. For 95 of them I only know the town.</p>
+  <p class="links"><a href="{{ raw.all }}">See the whole list</a> <a href="{{ raw.script }}">See how I found the stations</a></p>
+</section>
