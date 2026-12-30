@@ -150,6 +150,7 @@ def _for_scripts(trip: Trip, atlas: dict, road: dict) -> dict:
             {
                 "number": stop.number,
                 "at": [stop.pump.station.lng, stop.pump.station.lat],
+                "name": stop.pump.station.name,
                 "town": f"{stop.pump.station.city}, {stop.pump.station.state}",
                 "order": stop.order,
                 "listed": stop.pump.listed,

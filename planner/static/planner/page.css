@@ -183,14 +183,18 @@ span.price.left { left: var(--side); } span.price.right { right: var(--side); }
 .post.guess { height: calc(var(--truck) * .62 + 1.1rem); }
 .post.guess b, .guess .board { background: #fff; color: var(--tar); outline: 2px dashed var(--tar); outline-offset: -2px; }
 .dot.guess { background: #fff; color: var(--tar); border: 2px dashed var(--tar); }
-.truck { position: absolute; z-index: 2; width: var(--truck); translate: -52.7% 0; rotate: var(--lean, 0deg); transform-origin: 52.7% 100%; margin-bottom: -2px; }
+.truck { position: absolute; z-index: 2; width: var(--truck); translate: -52.7% 0; rotate: var(--lean, 0deg); transform-origin: 52.7% 100%; margin-bottom: -2px; pointer-events: none; }
+/* Only its paint takes the mouse. The rest of its box is empty, but would cover the sign above the roof. */
+.lorry * { pointer-events: auto; }
 .wheel { rotate: var(--turn, 0rad); }
 .road { cursor: grab; touch-action: pan-y; user-select: none; }
 .road:focus-visible { outline-offset: -6px; }
 .road.held { cursor: grabbing; }
 .town { position: absolute; bottom: 3rem; translate: -50% 0; color: #fff; font-weight: 800; white-space: nowrap; }
-.tip { position: absolute; z-index: 6; max-width: 17rem; padding: .45rem .7rem; border-radius: .35rem; background: var(--tar); color: #fff; font-size: .9rem; line-height: 1.3; pointer-events: none; transform: translate(var(--x, -50%), calc(-100% - .7rem)); width: max-content; }
+.tip { position: absolute; top: var(--y); z-index: 6; max-width: 17rem; padding: .45rem .7rem; border-radius: .35rem; background: var(--tar); color: #fff; font-size: .9rem; line-height: 1.3; pointer-events: none; transform: translate(var(--x, -50%), calc(-100% - .7rem)); width: max-content; }
 .tip b { color: var(--sign); font-weight: 800; }
+/* The sign at the truck and the highest labels reach up to the words, so they go in front of them. */
+.on-the-road .stretch, .stretch:has(.tip:not([hidden])) { z-index: 4; }
 @media (prefers-reduced-motion: no-preference) {
   /* The page opens with an empty truck in the dip, and it fills up. */
   .road:not(.driven) [data-truck] .empty { animation: fill-up 1.6s .6s cubic-bezier(.3, 0, .2, 1) backwards; }
@@ -417,6 +421,7 @@ pre { font: 500 .92rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, mono
   .window { height: 24.5rem; margin-top: -5rem; padding-top: 5rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
   .window .road { width: max(100%, 62rem); touch-action: auto; }
   .window .truck { scroll-initial-target: nearest; }
+  .tip { transform: translate(var(--x), max(-100% - .7rem, -5rem - var(--y))); } /* The window ends 5rem above the road. */
   .town { display: none; }
   .drive { left: 50%; bottom: 6.4rem; }
   .drive .from { font-size: .88rem; }

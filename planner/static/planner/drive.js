@@ -222,7 +222,7 @@ function go_to(where) {
   label();
 }
 
-// --- Dragging it, and the names of the dots ------------------------------------------------------
+// --- Dragging it, and the names of the stations --------------------------------------------------
 
 function mile_under(event) {
   const { left, width } = $("#road").getBoundingClientRect();
@@ -231,22 +231,45 @@ function mile_under(event) {
   return plan.length * (west ? 1 - part : part);
 }
 
-function name_the_dot(event) {
-  const tip = $("[data-tip]");
-  const box = $("#road").getBoundingClientRect();
+/** The stop whose sign the mouse is on. Its own dot is further down, so other dots can be closer. */
+function sign_under({ target }, box) {
+  const sign = target.closest(".post");
+  if (!sign) return null;
+  const stop = plan.stops.find(({ number }) => number === Number(sign.dataset.stop));
+  const top = Math.min(...[...sign.children].map((part) => part.getBoundingClientRect().top));
+  return {
+    price: sign.querySelector("b").textContent,
+    name: stop.listed ? `${stop.name}, ${stop.town}` : stop.name,
+    x: (across(stop.mile) * box.width) / 100,
+    y: top - box.top,
+  };
+}
+
+/** The dot nearest to the mouse, leaving out the ones behind the truck or a sign. */
+function dot_under({ clientX, clientY }, box) {
   const { low, floor, scale } = plan.road;
   let [found, nearest] = [null, 15];
   for (const [price, at, name, town] of plan.stations) {
     const x = (across(at) * box.width) / 100;
     const y = box.height * (1 - (floor + (price - low) * scale) / 100);
-    const far = Math.hypot(box.left + x - event.clientX, box.top + y - event.clientY);
-    if (far < nearest) [found, nearest] = [{ price, name, town, x, y }, far];
+    const far = Math.hypot(box.left + x - clientX, box.top + y - clientY);
+    if (far >= nearest) continue;
+    if (!document.elementFromPoint(box.left + x, box.top + y)?.closest(".ground")) continue;
+    [found, nearest] = [{ price: `$${price.toFixed(3)}`, name: `${name}, ${town}`, x, y }, far];
   }
+  return found;
+}
+
+function name_the_station(event) {
+  const tip = $("[data-tip]");
+  const box = $("#road").getBoundingClientRect();
+  const found = sign_under(event, box) ?? dot_under(event, box);
   tip.hidden = !found;
   if (!found) return;
-  const dollars = Object.assign(document.createElement("b"), { textContent: `$${found.price.toFixed(3)}` });
-  tip.replaceChildren(dollars, ` ${found.name}, ${found.town}`);
-  tip.style.cssText = `left:${found.x}px;top:${found.y}px;--x:${(-100 * found.x) / box.width}%`;
+  const { price, name, x, y } = found;
+  tip.replaceChildren(Object.assign(document.createElement("b"), { textContent: price }), ` ${name}`);
+  const view = $("[data-window]").getBoundingClientRect(); // on a narrow screen it shows a part of the road
+  tip.style.cssText = `left:${x}px;--y:${y}px;--x:${(-100 * (box.left + x - view.left)) / view.width}%`;
 }
 
 function set_up() {
@@ -265,13 +288,14 @@ function set_up() {
   road.addEventListener("pointerdown", (event) => {
     if (event.target.closest("a, button") || event.button || event.pointerType === "touch") return;
     holding = true;
+    $("[data-tip]").hidden = true;
     road.setPointerCapture(event.pointerId);
     road.classList.add("held");
     go_to(mile_under(event));
   });
   road.addEventListener("pointermove", (event) => {
     if (holding) go_to(mile_under(event));
-    else if (event.pointerType === "mouse") name_the_dot(event);
+    else if (event.pointerType === "mouse") name_the_station(event);
   });
   for (const kind of ["pointerup", "pointercancel", "lostpointercapture"]) {
     road.addEventListener(kind, () => {

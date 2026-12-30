@@ -194,9 +194,9 @@ def test_the_drive_goes_by_the_same_numbers(visit, client):
     drive, trip = json.loads(script), client.get("/api/v1/trip", NEW_YORK_LOS_ANGELES).json()
     for there, stop in zip(drive["stops"], trip["stops"], strict=True):
         assert there["at"] == [stop["lng"], stop["lat"]]
-        assert {name: there[name] for name in ("number", "price", "gallons", "cost")} == {
-            name: stop[name] for name in ("number", "price", "gallons", "cost")
-        }
+        same = ("number", "name", "price", "gallons", "cost")
+        assert [there[key] for key in same] == [stop[key] for key in same]
+        assert there["town"] == f"{stop['city']}, {stop['state']}"
         assert (there["mile"], there["before"], there["after"]) == pytest.approx(
             (stop["mile"], stop["tank_before"], stop["tank_after"]), abs=0.051
         )
